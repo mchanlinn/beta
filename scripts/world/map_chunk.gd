@@ -13,6 +13,7 @@ const TREE_DENSITY_DIVISOR := 5
 const ROCK_DENSITY_DIVISOR := 4
 
 var _tile_mesh: ArrayMesh
+var _ground_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
 var _grid_segments := PackedVector2Array()
 
@@ -42,6 +43,9 @@ func _build_geometry() -> void:
 	var vertices := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var ground_vertices := PackedVector2Array()
+	var ground_colors := PackedColorArray()
+	var ground_indices := PackedInt32Array()
 	var prop_vertices := PackedVector2Array()
 	var prop_colors := PackedColorArray()
 	var prop_indices := PackedInt32Array()
@@ -78,6 +82,15 @@ func _build_geometry() -> void:
 				bottom, left, left, top
 			]))
 
+			_build_terrain_ground(
+				tile_x,
+				tile_y,
+				center,
+				ground_vertices,
+				ground_colors,
+				ground_indices
+			)
+
 			_build_environment_prop(
 				tile_x,
 				tile_y,
@@ -88,6 +101,7 @@ func _build_geometry() -> void:
 			)
 
 	_tile_mesh = _create_mesh(vertices, colors, indices)
+	_ground_mesh = _create_mesh(ground_vertices, ground_colors, ground_indices)
 	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
 
 func _get_local_tile_center(tile_x: int, tile_y: int) -> Vector2:
@@ -104,6 +118,44 @@ func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
 	)
 	var brightness := 0.94 + float(variation_step) * 0.02
 	return base_color * brightness
+
+func _build_terrain_ground(
+	tile_x: int,
+	tile_y: int,
+	center: Vector2,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	if terrain_id != "forest" and terrain_id != "mountain":
+		return
+
+	# Inset diamond surface gives forests and mountains a visible ground layer
+	# while leaving a rim of the original terrain tile visible.
+	var half_w := tile_size.x * 0.34
+	var half_h := tile_size.y * 0.34
+	var top := center + Vector2(0.0, -half_h)
+	var right := center + Vector2(half_w, 0.0)
+	var bottom := center + Vector2(0.0, half_h)
+	var left := center + Vector2(-half_w, 0.0)
+	var base := vertices.size()
+	vertices.append_array(PackedVector2Array([top, right, bottom, left]))
+
+	if terrain_id == "forest":
+		colors.append_array(PackedColorArray([
+			Color("#456b3b"), Color("#365b32"),
+			Color("#294b2b"), Color("#3c6034")
+		]))
+	else:
+		colors.append_array(PackedColorArray([
+			Color("#aaa69a"), Color("#77766e"),
+			Color("#5e5d57"), Color("#89877e")
+		]))
+	indices.append_array(PackedInt32Array([
+		base, base + 1, base + 2,
+		base, base + 2, base + 3
+	]))
 
 func _build_environment_prop(
 	tile_x: int,
@@ -235,6 +287,8 @@ func _create_mesh(
 func _draw() -> void:
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
 		draw_mesh(_tile_mesh, null, Transform2D.IDENTITY, Color.WHITE)
+	if _ground_mesh != null and _ground_mesh.get_surface_count() > 0:
+		draw_mesh(_ground_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if not _grid_segments.is_empty():
 		draw_multiline(_grid_segments, GRID_COLOR, 1.0, true)
 	if _prop_mesh != null and _prop_mesh.get_surface_count() > 0:
