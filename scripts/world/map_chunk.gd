@@ -1,5 +1,5 @@
 extends Node2D
-## Draws one square block of the diamond-projected world grid.
+## Draws one isometric chunk with batched grid lines.
 
 @export var chunk_x: int = 0
 @export var chunk_y: int = 0
@@ -22,6 +22,7 @@ func _draw() -> void:
 	var end_y := mini(start_y + chunk_size, map_height)
 	var half_w := tile_size.x * 0.5
 	var half_h := tile_size.y * 0.5
+	var grid_segments := PackedVector2Array()
 
 	for tile_y in range(start_y, end_y):
 		for tile_x in range(start_x, end_x):
@@ -29,14 +30,23 @@ func _draw() -> void:
 				(float(tile_x - start_x) - float(tile_y - start_y)) * half_w,
 				(float(tile_x - start_x) + float(tile_y - start_y)) * half_h
 			)
-			var points := PackedVector2Array([
-				center + Vector2(0.0, -half_h),
-				center + Vector2(half_w, 0.0),
-				center + Vector2(0.0, half_h),
-				center + Vector2(-half_w, 0.0)
-			])
+			var top := center + Vector2(0.0, -half_h)
+			var right := center + Vector2(half_w, 0.0)
+			var bottom := center + Vector2(0.0, half_h)
+			var left := center + Vector2(-half_w, 0.0)
+			var points := PackedVector2Array([top, right, bottom, left])
 			var tile_color := GRASS_A if (tile_x + tile_y) % 2 == 0 else GRASS_B
 			draw_colored_polygon(points, tile_color)
-			var outline := PackedVector2Array(points)
-			outline.append(points[0])
-			draw_polyline(outline, GRID_COLOR, 1.0, true)
+
+			# Collect every edge and submit them in one draw call per chunk.
+			grid_segments.append(top)
+			grid_segments.append(right)
+			grid_segments.append(right)
+			grid_segments.append(bottom)
+			grid_segments.append(bottom)
+			grid_segments.append(left)
+			grid_segments.append(left)
+			grid_segments.append(top)
+
+	if not grid_segments.is_empty():
+		draw_multiline(grid_segments, GRID_COLOR, 1.0, true)
