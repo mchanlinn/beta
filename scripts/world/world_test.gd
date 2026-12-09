@@ -91,7 +91,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P1.5 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
+	info.text = "P1.7 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -169,12 +169,11 @@ func _clamp_camera() -> void:
 	if not is_instance_valid(camera):
 		return
 
-	# A 220x220 isometric map has diamond bounds based on BOTH axes.
-	# Using MAP_WIDTH and MAP_HEIGHT independently halves the true extents,
-	# which incorrectly traps the camera near the map center.
-	var map_span := float(MAP_WIDTH + MAP_HEIGHT - 2)
-	var half_width := map_span * TILE_SIZE.x * 0.5
-	var half_height := map_span * TILE_SIZE.y * 0.5
+	# Exact world-space half extents of the isometric tile diamond:
+	# X depends on the larger tile-axis span; Y depends on the sum of both axes.
+	# Do not use (width + height) for X: that doubles the real horizontal bounds.
+	var half_width := float(maxi(MAP_WIDTH - 1, MAP_HEIGHT - 1)) * TILE_SIZE.x * 0.5
+	var half_height := float(MAP_WIDTH + MAP_HEIGHT - 2) * TILE_SIZE.y * 0.5
 	var view_half := get_viewport_rect().size / camera.zoom * 0.5
 	var view_metric := 0.0
 	for corner in [
