@@ -182,6 +182,32 @@ func _recycle_chunk(key: Vector2i) -> void:
 	else:
 		chunk.queue_free()
 
+## Convert a world-space point to the nearest isometric tile coordinate.
+## Returns (-1, -1) when the resulting tile lies outside the map.
+func world_to_tile(world_position: Vector2) -> Vector2i:
+	var centered_x := world_position.x / tile_size.x + world_position.y / tile_size.y
+	var centered_y := world_position.y / tile_size.y - world_position.x / tile_size.x
+	var tile_x := roundi(centered_x + (map_width - 1) * 0.5)
+	var tile_y := roundi(centered_y + (map_height - 1) * 0.5)
+	var tile := Vector2i(tile_x, tile_y)
+	if not is_tile_inside_map(tile):
+		return Vector2i(-1, -1)
+	return tile
+
+## Convert a tile coordinate to its isometric world-space center.
+func tile_to_world(tile: Vector2i) -> Vector2:
+	if not is_tile_inside_map(tile):
+		return Vector2(INF, INF)
+	var centered_x := float(tile.x) - (map_width - 1) * 0.5
+	var centered_y := float(tile.y) - (map_height - 1) * 0.5
+	return Vector2(
+		(centered_x - centered_y) * tile_size.x * 0.5,
+		(centered_x + centered_y) * tile_size.y * 0.5
+	)
+
+func is_tile_inside_map(tile: Vector2i) -> bool:
+	return tile.x >= 0 and tile.y >= 0 and tile.x < map_width and tile.y < map_height
+
 func _get_chunk_world_position(key: Vector2i) -> Vector2:
 	var origin_x := key.x * chunk_size
 	var origin_y := key.y * chunk_size
