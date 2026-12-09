@@ -8,8 +8,6 @@ extends Node2D
 @export var map_height: int = 220
 @export var tile_size: Vector2 = Vector2(64.0, 32.0)
 
-const GRASS_A := Color("#526b3d")
-const GRASS_B := Color("#5a7543")
 const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.22)
 
 var _tile_mesh: ArrayMesh
@@ -63,7 +61,7 @@ func _build_geometry() -> void:
 			var base_index := vertices.size()
 			vertices.append_array(PackedVector2Array([top, right, bottom, left]))
 
-			var tile_color := GRASS_A if (tile_x + tile_y) % 2 == 0 else GRASS_B
+			var tile_color := TerrainData.get_tile_color(tile_x, tile_y)
 			for _vertex in range(4):
 				colors.append(tile_color)
 
