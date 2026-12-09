@@ -2,7 +2,8 @@
 Historical real-time strategy game built with Godot 4.
 
 ## Current development stage
-- P0 — Foundation and data architecture.
+- P0 — Foundation and data architecture (complete).
+- P1 — Isometric terrain, visible chunk rendering and camera controls (initial implementation).
 - Active playable civilization: Myanmar.
 - Planned civilizations: Japan and Rome (data-ready, gameplay locked).
 - Economy: Gold only.
@@ -21,4 +22,4 @@ Historical real-time strategy game built with Godot 4.
 - Do not commit Godot's generated `.godot/` cache.
 
 ## Development
-P0 is the foundation only. Terrain, camera, movement, economy simulation, construction, combat and AI are added in later milestones.
+P0 is the foundation only. Current P1 test: select Single Player from the main menu to open the 220 × 220 isometric terrain test. Drag to pan; use the mouse wheel or mobile pinch gesture to zoom. Unit movement, terrain types, minimap and combat are not part of this P1 pass yet.
