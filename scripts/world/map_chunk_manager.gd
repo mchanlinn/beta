@@ -40,8 +40,8 @@ func _refresh_chunks() -> void:
 	var max_y := -INF
 
 	for point: Vector2 in corners:
-		var tile_x := point.x / tile_size.x + point.y / tile_size.y
-		var tile_y := point.y / tile_size.y - point.x / tile_size.x
+		var tile_x := point.x / tile_size.x + point.y / tile_size.y + (map_width - 1) * 0.5
+		var tile_y := point.y / tile_size.y - point.x / tile_size.x + (map_height - 1) * 0.5
 		min_x = minf(min_x, tile_x)
 		max_x = maxf(max_x, tile_x)
 		min_y = minf(min_y, tile_y)
@@ -88,9 +88,11 @@ func _create_chunk(key: Vector2i) -> void:
 	chunk.set("tile_size", tile_size)
 	var origin_x := key.x * chunk_size
 	var origin_y := key.y * chunk_size
+	var centered_x := float(origin_x) - (map_width - 1) * 0.5
+	var centered_y := float(origin_y) - (map_height - 1) * 0.5
 	chunk.position = Vector2(
-		float(origin_x - origin_y) * tile_size.x * 0.5,
-		float(origin_x + origin_y) * tile_size.y * 0.5
+		(centered_x - centered_y) * tile_size.x * 0.5,
+		(centered_x + centered_y) * tile_size.y * 0.5
 	)
 	add_child(chunk)
 	active_chunks[key] = chunk
