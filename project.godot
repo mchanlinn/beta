@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 GameState="*res://autoload/game_state.gd"
 DataRegistry="*res://autoload/data_registry.gd"
+TerrainData="*res://autoload/terrain_data.gd"
 
 [display]
 window/size/viewport_width=1536
