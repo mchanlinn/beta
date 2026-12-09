@@ -145,12 +145,15 @@ func _create_chunk(key: Vector2i) -> void:
 		chunk = Node2D.new()
 		chunk.set_script(CHUNK_SCRIPT)
 
-	chunk.set("chunk_x", key.x)
-	chunk.set("chunk_y", key.y)
-	chunk.set("chunk_size", chunk_size)
-	chunk.set("map_width", map_width)
-	chunk.set("map_height", map_height)
-	chunk.set("tile_size", tile_size)
+	chunk.call(
+		"configure",
+		key.x,
+		key.y,
+		chunk_size,
+		map_width,
+		map_height,
+		tile_size
+	)
 	chunk.position = _get_chunk_world_position(key)
 	chunk.show()
 	add_child(chunk)
