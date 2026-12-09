@@ -5,6 +5,7 @@ config_version=5
 config/name="BURMA: LAST KINGS"
 config/description="Historical isometric real-time strategy"
 run/main_scene="res://scenes/main_menu.tscn"
+run/max_fps=30
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
