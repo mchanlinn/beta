@@ -13,6 +13,7 @@ const TREE_DENSITY_DIVISOR := 5
 const ROCK_DENSITY_DIVISOR := 4
 
 var _tile_mesh: ArrayMesh
+var _cliff_mesh: ArrayMesh
 var _ground_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
 var _grid_segments := PackedVector2Array()
@@ -43,6 +44,9 @@ func _build_geometry() -> void:
 	var vertices := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var cliff_vertices := PackedVector2Array()
+	var cliff_colors := PackedColorArray()
+	var cliff_indices := PackedInt32Array()
 	var ground_vertices := PackedVector2Array()
 	var ground_colors := PackedColorArray()
 	var ground_indices := PackedInt32Array()
@@ -60,7 +64,9 @@ func _build_geometry() -> void:
 
 	for tile_y in range(start_y, end_y):
 		for tile_x in range(start_x, end_x):
-			var center := _get_local_tile_center(tile_x, tile_y)
+			var ground_center := _get_local_tile_center(tile_x, tile_y)
+			var elevation := TerrainData.get_tile_elevation(tile_x, tile_y)
+			var center := ground_center + Vector2(0.0, -float(elevation) * 10.0)
 			var top := center + Vector2(0.0, -half_h)
 			var right := center + Vector2(half_w, 0.0)
 			var bottom := center + Vector2(0.0, half_h)
@@ -82,6 +88,8 @@ func _build_geometry() -> void:
 				bottom, left, left, top
 			]))
 
+			_build_cliff_faces(tile_x, tile_y, center, elevation, cliff_vertices, cliff_colors, cliff_indices)
+
 			_build_terrain_ground(
 				tile_x,
 				tile_y,
@@ -101,6 +109,7 @@ func _build_geometry() -> void:
 			)
 
 	_tile_mesh = _create_mesh(vertices, colors, indices)
+	_cliff_mesh = _create_mesh(cliff_vertices, cliff_colors, cliff_indices)
 	_ground_mesh = _create_mesh(ground_vertices, ground_colors, ground_indices)
 	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
 
@@ -118,6 +127,66 @@ func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
 	)
 	var brightness := 0.94 + float(variation_step) * 0.02
 	return base_color * brightness
+
+
+func _build_cliff_faces(
+	tile_x: int,
+	tile_y: int,
+	center: Vector2,
+	elevation: int,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	if elevation <= 0:
+		return
+
+	var half_w := tile_size.x * 0.5
+	var half_h := tile_size.y * 0.5
+	var right := center + Vector2(half_w, 0.0)
+	var bottom := center + Vector2(0.0, half_h)
+	var left := center + Vector2(-half_w, 0.0)
+
+	# Only the two south-facing isometric edges receive visible cliff walls.
+	# This keeps the tile's upper edges clean and avoids duplicate wall faces.
+	var east_drop := elevation - TerrainData.get_tile_elevation(tile_x + 1, tile_y)
+	if east_drop > 0:
+		_append_cliff_quad(
+			right, bottom, east_drop,
+			Color("#76634b"),
+			vertices, colors, indices
+		)
+
+	var south_drop := elevation - TerrainData.get_tile_elevation(tile_x, tile_y + 1)
+	if south_drop > 0:
+		_append_cliff_quad(
+			bottom, left, south_drop,
+			Color("#5f513f"),
+			vertices, colors, indices
+		)
+
+func _append_cliff_quad(
+	edge_a: Vector2,
+	edge_b: Vector2,
+	drop_levels: int,
+	color: Color,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var drop := Vector2(0.0, float(drop_levels) * 10.0)
+	var base := vertices.size()
+	vertices.append_array(PackedVector2Array([
+		edge_a, edge_b, edge_b + drop, edge_a + drop
+	]))
+	colors.append_array(PackedColorArray([
+		color.lightened(0.12), color,
+		color.darkened(0.12), color.darkened(0.2)
+	]))
+	indices.append_array(PackedInt32Array([
+		base, base + 1, base + 2,
+		base, base + 2, base + 3
+	]))
 
 func _build_terrain_ground(
 	tile_x: int,
@@ -285,6 +354,8 @@ func _create_mesh(
 	return mesh
 
 func _draw() -> void:
+	if _cliff_mesh != null and _cliff_mesh.get_surface_count() > 0:
+		draw_mesh(_cliff_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
 		draw_mesh(_tile_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _ground_mesh != null and _ground_mesh.get_surface_count() > 0:
