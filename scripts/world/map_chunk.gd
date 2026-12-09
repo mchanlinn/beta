@@ -85,7 +85,7 @@ func _build_geometry() -> void:
 
 	_tile_mesh = ArrayMesh.new()
 	if not vertices.is_empty():
-		_tile_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_tile_mesh.add_surface_from_arrays(\n\t\t\tMesh.PRIMITIVE_TRIANGLES,\n\t\t\tarrays,\n\t\t\t[],\n\t\t\t{},\n\t\t\tMesh.ARRAY_FLAG_USE_2D_VERTICES\n\t\t)
 
 func _draw() -> void:
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
