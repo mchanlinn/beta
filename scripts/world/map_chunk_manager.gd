@@ -20,6 +20,10 @@ var _chunk_pool: Array[Node2D] = []
 var _last_min_chunk := Vector2i(-999, -999)
 var _last_max_chunk := Vector2i(-999, -999)
 
+func _ready() -> void:
+	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
+		TerrainData.tile_changed.connect(_on_terrain_tile_changed)
+
 func set_camera(camera: Camera2D) -> void:
 	active_camera = camera
 	_refresh_chunks()
@@ -121,6 +125,14 @@ func _refresh_chunks() -> void:
 	for key in active_chunks.keys():
 		if not _wanted_chunks.has(key):
 			_recycle_chunk(key)
+
+func _on_terrain_tile_changed(tile_x: int, tile_y: int, _terrain_id: String) -> void:
+	if tile_x < 0 or tile_y < 0 or tile_x >= map_width or tile_y >= map_height:
+		return
+	var key := Vector2i(tile_x / chunk_size, tile_y / chunk_size)
+	if active_chunks.has(key):
+		var chunk: Node2D = active_chunks[key]
+		chunk.call("configure", key.x, key.y, chunk_size, map_width, map_height, tile_size)
 
 func _enqueue_chunk(key: Vector2i) -> void:
 	if _pending_set.has(key) or active_chunks.has(key):
