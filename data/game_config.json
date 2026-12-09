@@ -1,0 +1,19 @@
+{
+  "game_title": "BURMA: LAST KINGS",
+  "genre": "historical_rts",
+  "engine": "Godot 4",
+  "camera": "isometric",
+  "map": {
+    "width_tiles": 220,
+    "height_tiles": 220,
+    "tile_projection": "diamond"
+  },
+  "economy": {
+    "resources": ["gold"],
+    "starting_gold": 500
+  },
+  "development": {
+    "active_civilization": "myanmar",
+    "locked_civilizations": ["japan", "rome"]
+  }
+}

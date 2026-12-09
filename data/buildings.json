@@ -1,0 +1,10 @@
+{
+  "royal_palace": {"id":"royal_palace","name":"Royal Palace","role":"headquarters","cost_gold":0,"trains":["worker"]},
+  "gold_mine": {"id":"gold_mine","name":"Gold Mine","role":"resource_site","cost_gold":0},
+  "barracks": {"id":"barracks","name":"Barracks","role":"infantry_training","cost_gold":180,"trains":["swordsman","spearman","archer","shieldman"]},
+  "stable": {"id":"stable","name":"Stable","role":"cavalry_training","cost_gold":220,"trains":["elephant_rider","cavalry"]},
+  "artillery_foundry": {"id":"artillery_foundry","name":"Artillery Foundry","role":"artillery_training","cost_gold":260,"trains":["cannon"]},
+  "shipyard": {"id":"shipyard","name":"Shipyard","role":"naval_training","cost_gold":240,"trains":["transport_boat","cannon_ship","arrow_ship","fire_ship"]},
+  "wall": {"id":"wall","name":"Wall","role":"defense","cost_gold":15},
+  "city_wall": {"id":"city_wall","name":"City Wall","role":"fortification","cost_gold":30}
+}

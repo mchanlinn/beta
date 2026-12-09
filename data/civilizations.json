@@ -1,0 +1,26 @@
+{
+  "myanmar": {
+    "id": "myanmar",
+    "display_name": "Myanmar",
+    "enabled": true,
+    "visual_theme": "bagan_kingdom",
+    "unit_roster": "shared_historical_roster",
+    "building_roster": "shared_historical_buildings"
+  },
+  "japan": {
+    "id": "japan",
+    "display_name": "Japan",
+    "enabled": false,
+    "visual_theme": "feudal_japan",
+    "unit_roster": "shared_historical_roster",
+    "building_roster": "shared_historical_buildings"
+  },
+  "rome": {
+    "id": "rome",
+    "display_name": "Rome",
+    "enabled": false,
+    "visual_theme": "ancient_rome",
+    "unit_roster": "shared_historical_roster",
+    "building_roster": "shared_historical_buildings"
+  }
+}
