@@ -1,5 +1,5 @@
 extends Node2D
-## P1 map test scene: diamond map, visible chunk rendering and camera controls.
+## Mobile-first isometric map test scene.
 
 const MAP_WIDTH := 220
 const MAP_HEIGHT := 220
@@ -13,7 +13,8 @@ const ZOOM_STEP := 0.12
 var camera: Camera2D
 var chunk_manager: Node2D
 var _mouse_dragging := false
-var _touch_dragging := false
+var _touch_points: Dictionary = {}
+var _pinch_distance := 0.0
 
 func _ready() -> void:
 	_build_world()
@@ -60,12 +61,14 @@ func _build_hud() -> void:
 	layer.add_child(panel)
 
 	var info := Label.new()
-	info.text = "P1 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Wheel / Pinch: Zoom"
+	info.text = "P1 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	panel.add_child(info)
 
-func _unhandled_input(event: InputEvent) -> void:
+## Use _input rather than _unhandled_input so Android touch gestures are
+## received consistently even when the scene contains GUI controls.
+func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_mouse_dragging = event.pressed
@@ -77,28 +80,79 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.position -= event.relative / camera.zoom
 		_clamp_camera()
 	elif event is InputEventScreenTouch:
-		_touch_dragging = event.pressed
-	elif event is InputEventScreenDrag and _touch_dragging:
+		_handle_screen_touch(event)
+	elif event is InputEventScreenDrag:
+		_handle_screen_drag(event)
+	elif event is InputEventMagnifyGesture:
+		_set_zoom(camera.zoom.x * event.factor)
+
+func _handle_screen_touch(event: InputEventScreenTouch) -> void:
+	if event.pressed:
+		_touch_points[event.index] = event.position
+		if _touch_points.size() >= 2:
+			_pinch_distance = _get_pinch_distance()
+	else:
+		_touch_points.erase(event.index)
+		if _touch_points.size() >= 2:
+			_pinch_distance = _get_pinch_distance()
+		else:
+			_pinch_distance = 0.0
+
+func _handle_screen_drag(event: InputEventScreenDrag) -> void:
+	if not _touch_points.has(event.index):
+		return
+
+	var previous_position: Vector2 = _touch_points[event.index]
+	_touch_points[event.index] = event.position
+
+	if _touch_points.size() >= 2:
+		var next_distance := _get_pinch_distance()
+		if _pinch_distance > 0.0 and next_distance > 0.0:
+			_set_zoom(camera.zoom.x * (next_distance / _pinch_distance))
+		_pinch_distance = next_distance
+	else:
 		camera.position -= event.relative / camera.zoom
 		_clamp_camera()
-	elif event is InputEventMagnifyGesture:
-		camera.zoom *= event.factor
-		camera.zoom = camera.zoom.clamp(Vector2(MIN_ZOOM, MIN_ZOOM), Vector2(MAX_ZOOM, MAX_ZOOM))
-		_clamp_camera()
+
+func _get_pinch_distance() -> float:
+	if _touch_points.size() < 2:
+		return 0.0
+	var points: Array = _touch_points.values()
+	return points[0].distance_to(points[1])
 
 func _change_zoom(amount: float) -> void:
-	var next_zoom := clampf(camera.zoom.x + amount, MIN_ZOOM, MAX_ZOOM)
+	_set_zoom(camera.zoom.x + amount)
+
+func _set_zoom(value: float) -> void:
+	var next_zoom := clampf(value, MIN_ZOOM, MAX_ZOOM)
 	camera.zoom = Vector2(next_zoom, next_zoom)
 	_clamp_camera()
 
+## Clamp only when the viewport can physically fit inside the diamond map.
+## On tall/narrow screens, skip the clamp instead of locking the camera at 0,0.
 func _clamp_camera() -> void:
 	if not is_instance_valid(camera):
 		return
+
 	var half_width := MAP_WIDTH * TILE_SIZE.x * 0.5
 	var half_height := MAP_HEIGHT * TILE_SIZE.y * 0.5
 	var view_half := get_viewport_rect().size / camera.zoom * 0.5
-	var inset := view_half.x / half_width + view_half.y / half_height
-	var allowed_radius := maxf(0.0, 1.0 - inset)
-	var normalized_radius := absf(camera.position.x) / half_width + absf(camera.position.y) / half_height
-	if normalized_radius > allowed_radius and normalized_radius > 0.0:
-		camera.position *= allowed_radius / normalized_radius
+	var view_metric := 0.0
+	for corner in [
+		Vector2(-view_half.x, -view_half.y),
+		Vector2(view_half.x, -view_half.y),
+		Vector2(view_half.x, view_half.y),
+		Vector2(-view_half.x, view_half.y)
+	]:
+		view_metric = maxf(
+			view_metric,
+			absf(corner.x) / half_width + absf(corner.y) / half_height
+		)
+
+	var allowed_radius := 1.0 - view_metric
+	if allowed_radius <= 0.0:
+		return
+
+	var camera_metric := absf(camera.position.x) / half_width + absf(camera.position.y) / half_height
+	if camera_metric > allowed_radius and camera_metric > 0.0:
+		camera.position *= allowed_radius / camera_metric
