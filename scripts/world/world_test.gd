@@ -5,6 +5,8 @@ const MAP_WIDTH := 220
 const MAP_HEIGHT := 220
 const CHUNK_SIZE := 16
 const TILE_SIZE := Vector2(64.0, 32.0)
+const TARGET_FPS := 30
+const PERFORMANCE_REFRESH_INTERVAL := 0.5
 
 const MIN_ZOOM := 0.45
 const MAX_ZOOM := 2.2
@@ -12,15 +14,38 @@ const ZOOM_STEP := 0.12
 
 var camera: Camera2D
 var chunk_manager: Node2D
+var _performance_label: Label
+var _performance_refresh_timer := 0.0
 var _mouse_dragging := false
 var _touch_points: Dictionary = {}
 var _pinch_distance := 0.0
 
 func _ready() -> void:
+	Engine.max_fps = TARGET_FPS
 	TerrainData.initialize_map(MAP_WIDTH, MAP_HEIGHT, 20261210)
 	_build_world()
 	_build_hud()
 	_clamp_camera()
+
+func _process(delta: float) -> void:
+	_performance_refresh_timer += delta
+	if _performance_refresh_timer < PERFORMANCE_REFRESH_INTERVAL:
+		return
+
+	_performance_refresh_timer = 0.0
+	if not is_instance_valid(_performance_label):
+		return
+
+	var chunk_count := 0
+	var active_chunks: Variant = chunk_manager.get("active_chunks")
+	if active_chunks is Dictionary:
+		chunk_count = active_chunks.size()
+
+	_performance_label.text = "FPS: %d / %d   •   Chunks: %d" % [
+		Engine.get_frames_per_second(),
+		TARGET_FPS,
+		chunk_count
+	]
 
 func _build_world() -> void:
 	chunk_manager = Node2D.new()
@@ -61,11 +86,21 @@ func _build_hud() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	layer.add_child(panel)
 
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 3)
+	panel.add_child(content)
+
 	var info := Label.new()
-	info.text = "P1 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
+	info.text = "P1.5 • ISOMETRIC MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
-	panel.add_child(info)
+	content.add_child(info)
+
+	_performance_label = Label.new()
+	_performance_label.text = "FPS: -- / %d   •   Chunks: --" % TARGET_FPS
+	_performance_label.add_theme_color_override("font_color", Color("#a9c78a"))
+	_performance_label.add_theme_font_size_override("font_size", 12)
+	content.add_child(_performance_label)
 
 ## Use _input rather than _unhandled_input so Android touch gestures are
 ## received consistently even when the scene contains GUI controls.
@@ -103,7 +138,6 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 	if not _touch_points.has(event.index):
 		return
 
-	var previous_position: Vector2 = _touch_points[event.index]
 	_touch_points[event.index] = event.position
 
 	if _touch_points.size() >= 2:
