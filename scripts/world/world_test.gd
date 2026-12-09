@@ -17,6 +17,7 @@ var _touch_points: Dictionary = {}
 var _pinch_distance := 0.0
 
 func _ready() -> void:
+	TerrainData.initialize_map(MAP_WIDTH, MAP_HEIGHT, 20261210)
 	_build_world()
 	_build_hud()
 	_clamp_camera()
