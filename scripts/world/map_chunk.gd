@@ -8,7 +8,7 @@ extends Node2D
 @export var map_height: int = 220
 @export var tile_size: Vector2 = Vector2(64.0, 32.0)
 
-const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.22)
+const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.18)
 
 var _tile_mesh: ArrayMesh
 var _grid_segments := PackedVector2Array()
@@ -61,7 +61,7 @@ func _build_geometry() -> void:
 			var base_index := vertices.size()
 			vertices.append_array(PackedVector2Array([top, right, bottom, left]))
 
-			var tile_color := TerrainData.get_tile_color(tile_x, tile_y)
+			var tile_color := _get_tile_display_color(tile_x, tile_y)
 			for _vertex in range(4):
 				colors.append(tile_color)
 
@@ -90,6 +90,16 @@ func _build_geometry() -> void:
 			{},
 			Mesh.ARRAY_FLAG_USE_2D_VERTICES
 		)
+
+func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
+	var base_color := TerrainData.get_tile_color(tile_x, tile_y)
+	# Stable low-cost variation avoids a flat, repetitive look without textures.
+	var variation_step := posmod(
+		tile_x * 17 + tile_y * 31 + posmod(tile_x * tile_y, 13),
+		7
+	)
+	var brightness := 0.94 + float(variation_step) * 0.02
+	return base_color * brightness
 
 func _draw() -> void:
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
