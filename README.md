@@ -3,11 +3,11 @@ Historical real-time strategy game built with Godot 4.
 
 ## Current development stage
 - P0 — Foundation and data architecture (complete).
-- P1 — Isometric terrain, chunk streaming, batched rendering and terrain data (implementation in progress).
+- P1 — Isometric terrain, chunk streaming, batched rendering, terrain data and mobile baseline (implementation in progress).
 - Active playable civilization: Myanmar.
 - Planned civilizations: Japan and Rome (data-ready, gameplay locked).
 - Economy: Gold only.
-- Camera/map target: isometric, 220 × 220 tiles (implemented in later stages).
+- Camera/map target: isometric, 220 × 220 tiles.
 
 ## Open
 1. Install Godot 4.7 or a compatible Godot 4 release.
@@ -22,4 +22,7 @@ Historical real-time strategy game built with Godot 4.
 - Do not commit Godot's generated `.godot/` cache.
 
 ## Development
-P0 is the foundation only. Current P1 test: select Single Player from the main menu to open the 220 × 220 isometric terrain test. Drag to pan; use the mouse wheel or mobile pinch gesture to zoom. Terrain types currently include grass, water, forest and mountain. Terrain overrides can be saved locally; unit movement, minimap and combat remain future stages.
+Select Single Player from the main menu to open the 220 × 220 isometric terrain test. Drag to pan; use the mouse wheel or mobile pinch gesture to zoom. Terrain types include grass, water, forest and mountain. Terrain overrides can be saved locally; unit movement, minimap and combat remain future stages.
+
+### P1.5 mobile baseline
+The project defaults to a 30 FPS cap. The world test HUD displays measured FPS and active chunk count. Terrain tiles receive deterministic color variation without adding textures or draw calls. See [P1.5 test notes](docs/P1_5_MOBILE_PERFORMANCE.md). Godot runtime and Android device validation are still required.
