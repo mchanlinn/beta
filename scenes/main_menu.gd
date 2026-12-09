@@ -82,11 +82,7 @@ func _add_button(parent: VBoxContainer, caption: String, callback: Callable) -> 
 	parent.add_child(button)
 
 func _on_start() -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = "P0 FOUNDATION"
-	dialog.dialog_text = "The game foundation is being built. Gameplay begins in a later milestone."
-	add_child(dialog)
-	dialog.popup_centered()
+	get_tree().change_scene_to_file("res://scenes/world_test.tscn")
 
 func _on_settings() -> void:
 	var dialog := AcceptDialog.new()
