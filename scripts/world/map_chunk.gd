@@ -1,5 +1,5 @@
 extends Node2D
-## One isometric chunk rendered as a single colored mesh plus one batched grid pass.
+## Isometric terrain chunk with batched terrain, grid and environment-prop meshes.
 
 @export var chunk_x: int = 0
 @export var chunk_y: int = 0
@@ -9,8 +9,11 @@ extends Node2D
 @export var tile_size: Vector2 = Vector2(64.0, 32.0)
 
 const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.18)
+const TREE_DENSITY_DIVISOR := 5
+const ROCK_DENSITY_DIVISOR := 4
 
 var _tile_mesh: ArrayMesh
+var _prop_mesh: ArrayMesh
 var _grid_segments := PackedVector2Array()
 
 func configure(
@@ -39,6 +42,9 @@ func _build_geometry() -> void:
 	var vertices := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var prop_vertices := PackedVector2Array()
+	var prop_colors := PackedColorArray()
+	var prop_indices := PackedInt32Array()
 	_grid_segments = PackedVector2Array()
 
 	var start_x := chunk_x * chunk_size
@@ -50,10 +56,7 @@ func _build_geometry() -> void:
 
 	for tile_y in range(start_y, end_y):
 		for tile_x in range(start_x, end_x):
-			var center := Vector2(
-				(float(tile_x - start_x) - float(tile_y - start_y)) * half_w,
-				(float(tile_x - start_x) + float(tile_y - start_y)) * half_h
-			)
+			var center := _get_local_tile_center(tile_x, tile_y)
 			var top := center + Vector2(0.0, -half_h)
 			var right := center + Vector2(half_w, 0.0)
 			var bottom := center + Vector2(0.0, half_h)
@@ -75,25 +78,26 @@ func _build_geometry() -> void:
 				bottom, left, left, top
 			]))
 
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
+			_build_environment_prop(
+				tile_x,
+				tile_y,
+				center,
+				prop_vertices,
+				prop_colors,
+				prop_indices
+			)
 
-	_tile_mesh = ArrayMesh.new()
-	if not vertices.is_empty():
-		_tile_mesh.add_surface_from_arrays(
-			Mesh.PRIMITIVE_TRIANGLES,
-			arrays,
-			[],
-			{},
-			Mesh.ARRAY_FLAG_USE_2D_VERTICES
-		)
+	_tile_mesh = _create_mesh(vertices, colors, indices)
+	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
+
+func _get_local_tile_center(tile_x: int, tile_y: int) -> Vector2:
+	return Vector2(
+		(float(tile_x - chunk_x * chunk_size) - float(tile_y - chunk_y * chunk_size)) * tile_size.x * 0.5,
+		(float(tile_x - chunk_x * chunk_size) + float(tile_y - chunk_y * chunk_size)) * tile_size.y * 0.5
+	)
 
 func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
 	var base_color := TerrainData.get_tile_color(tile_x, tile_y)
-	# Stable low-cost variation avoids a flat, repetitive look without textures.
 	var variation_step := posmod(
 		tile_x * 17 + tile_y * 31 + posmod(tile_x * tile_y, 13),
 		7
@@ -101,8 +105,137 @@ func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
 	var brightness := 0.94 + float(variation_step) * 0.02
 	return base_color * brightness
 
+func _build_environment_prop(
+	tile_x: int,
+	tile_y: int,
+	center: Vector2,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 97)
+
+	if terrain_id == "forest" and stable_hash % TREE_DENSITY_DIVISOR == 0:
+		_append_tree(center, stable_hash, vertices, colors, indices)
+	elif terrain_id == "mountain" and stable_hash % ROCK_DENSITY_DIVISOR == 0:
+		_append_rock(center, stable_hash, vertices, colors, indices)
+
+func _append_tree(
+	center: Vector2,
+	variant: int,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var scale_factor := 0.82 + float(variant % 4) * 0.08
+	var trunk_width := 4.0 * scale_factor
+	var trunk_height := 11.0 * scale_factor
+	var trunk_color := Color("#60452b")
+	_append_quad(
+		center + Vector2(-trunk_width * 0.5, -trunk_height),
+		center + Vector2(trunk_width * 0.5, -trunk_height),
+		center + Vector2(trunk_width * 0.5, 1.0),
+		center + Vector2(-trunk_width * 0.5, 1.0),
+		trunk_color,
+		vertices,
+		colors,
+		indices
+	)
+
+	var canopy_width := 12.0 * scale_factor
+	var canopy_height := 24.0 * scale_factor
+	var canopy_top := center + Vector2(0.0, -canopy_height)
+	var canopy_left := center + Vector2(-canopy_width * 0.5, -canopy_height * 0.35)
+	var canopy_right := center + Vector2(canopy_width * 0.5, -canopy_height * 0.35)
+	var canopy_base := center + Vector2(0.0, -2.0)
+	_append_triangle(canopy_top, canopy_left, canopy_right, Color("#244b2b"), vertices, colors, indices)
+	_append_triangle(
+		center + Vector2(0.0, -canopy_height * 0.68),
+		canopy_left + Vector2(1.5, canopy_height * 0.28),
+		canopy_right + Vector2(-1.5, canopy_height * 0.28),
+		Color("#376b38"),
+		vertices,
+		colors,
+		indices
+	)
+	_append_triangle(canopy_base, canopy_left, canopy_right, Color("#477a3d"), vertices, colors, indices)
+
+func _append_rock(
+	center: Vector2,
+	variant: int,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var width := 9.0 + float(variant % 3) * 2.0
+	var height := 8.0 + float(variant % 4) * 1.5
+	var left := center + Vector2(-width * 0.5, 0.0)
+	var top := center + Vector2(-width * 0.12, -height)
+	var right := center + Vector2(width * 0.5, -1.0)
+	var bottom := center + Vector2(width * 0.18, height * 0.18)
+	_append_triangle(top, left, right, Color("#aaa69a"), vertices, colors, indices)
+	_append_triangle(top, bottom, right, Color("#77766e"), vertices, colors, indices)
+
+func _append_triangle(
+	a: Vector2,
+	b: Vector2,
+	c: Vector2,
+	color: Color,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var base_index := vertices.size()
+	vertices.append_array(PackedVector2Array([a, b, c]))
+	colors.append_array(PackedColorArray([color, color, color]))
+	indices.append_array(PackedInt32Array([base_index, base_index + 1, base_index + 2]))
+
+func _append_quad(
+	a: Vector2,
+	b: Vector2,
+	c: Vector2,
+	d: Vector2,
+	color: Color,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var base_index := vertices.size()
+	vertices.append_array(PackedVector2Array([a, b, c, d]))
+	colors.append_array(PackedColorArray([color, color, color, color]))
+	indices.append_array(PackedInt32Array([
+		base_index, base_index + 1, base_index + 2,
+		base_index, base_index + 2, base_index + 3
+	]))
+
+func _create_mesh(
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if vertices.is_empty():
+		return mesh
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(
+		Mesh.PRIMITIVE_TRIANGLES,
+		arrays,
+		[],
+		{},
+		Mesh.ARRAY_FLAG_USE_2D_VERTICES
+	)
+	return mesh
+
 func _draw() -> void:
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
 		draw_mesh(_tile_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if not _grid_segments.is_empty():
 		draw_multiline(_grid_segments, GRID_COLOR, 1.0, true)
+	if _prop_mesh != null and _prop_mesh.get_surface_count() > 0:
+		draw_mesh(_prop_mesh, null, Transform2D.IDENTITY, Color.WHITE)
