@@ -42,6 +42,7 @@ func _ready() -> void:
 	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
 		TerrainData.tile_changed.connect(_on_terrain_tile_changed)
 	_spawn_test_worker()
+	_spawn_test_combat_unit()
 	_spawn_test_enemy()
 	_build_hud()
 	_clamp_camera()
@@ -285,7 +286,7 @@ func _clamp_camera() -> void:
 
  
 func _spawn_test_worker() -> void:
-	var tile := Vector2i(MAP_WIDTH / 2, MAP_HEIGHT / 2)
+	var tile := Vector2i(MAP_WIDTH / 2 - 3, MAP_HEIGHT / 2)
 	var worker: Node2D = UNIT_ACTOR_SCENE.instantiate()
 	if not worker.call("configure", "worker", "myanmar", chunk_manager.call("tile_to_world", tile)):
 		worker.queue_free()
@@ -296,7 +297,7 @@ func _spawn_test_worker() -> void:
 
 func _spawn_test_enemy() -> void:
 	# Temporary opposing unit for validating the first combat loop.
-	var tile := Vector2i(MAP_WIDTH / 2 + 1, MAP_HEIGHT / 2)
+	var tile := Vector2i(MAP_WIDTH / 2 + 4, MAP_HEIGHT / 2)
 	var enemy: Node2D = UNIT_ACTOR_SCENE.instantiate()
 	if not enemy.call("configure", "swordsman", "rome", chunk_manager.call("tile_to_world", tile)):
 		enemy.queue_free()
@@ -304,6 +305,17 @@ func _spawn_test_enemy() -> void:
 	enemy.name = "TestEnemySwordsman"
 	add_child(enemy)
 	_units.append(enemy)
+
+func _spawn_test_combat_unit() -> void:
+	# Worker remains available for movement tests; this allied Swordsman is the combat test actor.
+	var tile := Vector2i(MAP_WIDTH / 2, MAP_HEIGHT / 2)
+	var swordsman: Node2D = UNIT_ACTOR_SCENE.instantiate()
+	if not swordsman.call("configure", "swordsman", "myanmar", chunk_manager.call("tile_to_world", tile)):
+		swordsman.queue_free()
+		return
+	swordsman.name = "TestMyanmarSwordsman"
+	add_child(swordsman)
+	_units.append(swordsman)
 
 func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 	# InputEventScreenTouch.position is in viewport coordinates. The viewport
@@ -391,7 +403,9 @@ func _process_combat(delta: float) -> void:
 	var tile_distance := maxi(absi(attacker_tile.x - target_tile.x), absi(attacker_tile.y - target_tile.y))
 	var attack_range := float(_selected_unit.call("get_attack_range_tiles"))
 	if float(tile_distance) > attack_range:
-		# P2.13 validates range but deliberately does not add chase AI yet.
+		_combat_cooldown_timer = 0.0
+		if not bool(_selected_unit.call("is_moving")):
+			_issue_combat_chase(target_tile, attack_range)
 		return
 
 	_combat_cooldown_timer -= delta
@@ -402,6 +416,40 @@ func _process_combat(delta: float) -> void:
 	var applied_damage := maxf(raw_damage - target_armor, 1.0)
 	_combat_target.call("apply_damage", applied_damage)
 	_combat_cooldown_timer = float(_selected_unit.call("get_attack_cooldown"))
+
+func _issue_combat_chase(target_tile: Vector2i, attack_range: float) -> void:
+	if not is_instance_valid(_selected_unit) or not _pathfinder_ready:
+		return
+	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
+	if start_tile.x < 0:
+		return
+	var radius := ceili(attack_range)
+	var best_path: Array[Vector2i] = []
+	var best_score := INF
+	for y in range(-radius, radius + 1):
+		for x in range(-radius, radius + 1):
+			var candidate := target_tile + Vector2i(x, y)
+			var distance := maxi(absi(x), absi(y))
+			if float(distance) > attack_range or not chunk_manager.call("is_tile_inside_map", candidate):
+				continue
+			if _pathfinder.is_point_solid(candidate):
+				continue
+			var candidate_path := _get_path_allowing_blocked_start(start_tile, candidate)
+			if candidate_path.size() < 2:
+				continue
+			var score := float(candidate_path.size())
+			if score < best_score:
+				best_score = score
+				best_path = candidate_path
+	if best_path.is_empty():
+		return
+	var world_path := PackedVector2Array()
+	var multipliers := PackedFloat32Array()
+	for index in range(1, best_path.size()):
+		var tile := best_path[index]
+		world_path.append(chunk_manager.call("tile_to_world", tile))
+		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
+	_selected_unit.call("set_move_path", world_path, multipliers)
 
 func _clear_unit_selection() -> void:
 	_combat_target = null
