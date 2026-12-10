@@ -255,15 +255,9 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			nearest_distance = distance
 			nearest_unit = unit
 
-	if is_instance_valid(nearest_unit):
-		if is_instance_valid(_selected_unit):
-			_selected_unit.call("set_selected", false)
-		_selected_unit = nearest_unit
-		_selected_unit.call("set_selected", true)
-		return
-
-	# Test rendered sprite bounds before falling back to terrain-tile picking.
-	# This lets tall trees and small rocks be tapped on the visible artwork.
+	# Check rendered environment sprites before the generous unit hit radius.
+	# Otherwise a tree/rock close to the worker is swallowed as a worker tap,
+	# making object commands appear intermittent.
 	var object_hit: Dictionary = chunk_manager.call("get_environment_object_at_world", world_position)
 	if not object_hit.is_empty():
 		var object_tile: Vector2i = object_hit["tile"]
@@ -272,6 +266,13 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 		else:
 			_last_obstacle_target = object_tile
 			_update_obstacle_target_marker(object_tile)
+		return
+
+	if is_instance_valid(nearest_unit):
+		if is_instance_valid(_selected_unit):
+			_selected_unit.call("set_selected", false)
+		_selected_unit = nearest_unit
+		_selected_unit.call("set_selected", true)
 		return
 
 	if is_instance_valid(_selected_unit):
@@ -384,15 +385,25 @@ func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vec
 		blocked_tile + Vector2i(1, 1)
 	]
 	var best_tile := Vector2i(-1, -1)
-	var best_path_size := 2147483647
+	var best_score := INF
+	var object_world: Vector2 = chunk_manager.call("tile_to_world", blocked_tile)
 	for candidate in candidates:
 		if not chunk_manager.call("is_tile_inside_map", candidate):
 			continue
 		if _pathfinder.is_point_solid(candidate):
 			continue
 		var candidate_path := _get_path_allowing_blocked_start(start_tile, candidate)
-		if candidate_path.size() >= 2 and candidate_path.size() < best_path_size:
-			best_path_size = candidate_path.size()
+		if candidate_path.size() < 2:
+			continue
+		# Prefer a short route, then the physically closest adjacent tile.
+		# This avoids stopping on a farther diagonal corner when an orthogonal
+		# tile beside the tapped object is reachable.
+		var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
+		var route_cost := float(candidate_path.size() - 1) * 1000.0
+		var proximity_cost := candidate_world.distance_to(object_world)
+		var score := route_cost + proximity_cost
+		if score < best_score:
+			best_score = score
 			best_tile = candidate
 	return best_tile
 
