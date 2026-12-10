@@ -13,6 +13,12 @@ var is_selected := false
 var is_alive := true
 var max_health := 100.0
 var current_health := 100.0
+
+var attack_damage := 0.0
+var attack_range_tiles := 0.0
+var attack_cooldown := 0.0
+var attack_type := "none"
+var armor := 0.0
 var _move_path: PackedVector2Array = PackedVector2Array()
 var _path_multipliers: PackedFloat32Array = PackedFloat32Array()
 var _path_index := 0
@@ -120,7 +126,42 @@ func _load_definition() -> bool:
 func _apply_definition_health() -> void:
 	max_health = maxf(float(unit_definition.get("max_health", 100.0)), 1.0)
 	current_health = max_health
+	attack_damage = maxf(float(unit_definition.get("attack_damage", 0.0)), 0.0)
+	attack_range_tiles = maxf(float(unit_definition.get("attack_range_tiles", 0.0)), 0.0)
+	attack_cooldown = maxf(float(unit_definition.get("attack_cooldown", 0.0)), 0.0)
+	attack_type = str(unit_definition.get("attack_type", "none"))
+	armor = maxf(float(unit_definition.get("armor", 0.0)), 0.0)
 	health_changed.emit(current_health, max_health)
+
+## Workers and transport-only units have no attack profile.
+func can_attack() -> bool:
+	return is_alive and attack_damage > 0.0 and attack_range_tiles > 0.0 and attack_cooldown > 0.0 and attack_type != "none"
+
+func get_attack_damage() -> float:
+	return attack_damage
+
+## Range is measured in map tiles, not pixels or world units.
+func get_attack_range_tiles() -> float:
+	return attack_range_tiles
+
+func get_attack_cooldown() -> float:
+	return attack_cooldown
+
+func get_attack_type() -> String:
+	return attack_type
+
+func get_armor() -> float:
+	return armor
+
+func get_combat_profile() -> Dictionary:
+	return {
+		"can_attack": can_attack(),
+		"damage": attack_damage,
+		"range_tiles": attack_range_tiles,
+		"cooldown": attack_cooldown,
+		"attack_type": attack_type,
+		"armor": armor
+	}
 
 func set_selected(value: bool) -> void:
 	if is_selected == value:
