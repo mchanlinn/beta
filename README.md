@@ -116,3 +116,12 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Pressing STOP immediately clears the selected unit's remaining movement path and hides its destination marker without deselecting it.
 - Touches on the STOP button are excluded from world selection and camera gestures.
 - Details: `docs/P2_10_UNIT_STOP_COMMAND.md`. Godot and Android runtime validation are required.
+
+
+## P2.11 — Unit Health & Damage Foundation
+
+- Unit definitions now expose a configurable `max_health` value (initial baseline: 100 for every unit; balance tuning is intentionally deferred).
+- UnitActor tracks current and maximum health and provides `apply_damage()`, `heal()`, `set_health()`, and health query methods.
+- Health changes emit `health_changed`; reaching zero stops movement, hides the actor, and emits `died`.
+- Selected units show a compact health bar; damaged units keep the bar visible until healed.
+- This stage adds no attack commands, weapons, target acquisition, or combat AI. See `docs/P2_11_UNIT_HEALTH_DAMAGE_FOUNDATION.md`. Godot and Android runtime validation are required.
