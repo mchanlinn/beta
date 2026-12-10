@@ -725,11 +725,9 @@ func _find_group_formation_slot(
 	target_tile: Vector2i,
 	reserved_tiles: Array[Vector2i]
 ) -> Vector2i:
-	var best_tile := Vector2i(-1, -1)
-	var best_score := INF
-	# Search outward in a compact square. This finds a nearby open tile even
-	# when the preferred formation slot is blocked by a rock, tree, or unit.
+	# Search nearest rings and return as soon as a reachable free slot is found.
 	for radius in range(0, 4):
+		var candidates: Array[Vector2i] = []
 		for y in range(-radius, radius + 1):
 			for x in range(-radius, radius + 1):
 				if maxi(absi(x), absi(y)) != radius:
@@ -739,17 +737,15 @@ func _find_group_formation_slot(
 					continue
 				if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
 					continue
-				var path := _get_path_allowing_blocked_start(start_tile, candidate)
-				if path.size() < 2:
-					continue
-				var route_cost := float(path.size() - 1) * 100.0
-				var formation_cost := float(maxi(absi(x), absi(y))) * 10.0
-				var center_cost := float(abs(x) + abs(y))
-				var score := route_cost + formation_cost + center_cost
-				if score < best_score:
-					best_score = score
-					best_tile = candidate
-	return best_tile
+				candidates.append(candidate)
+		candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return absi(a.x - start_tile.x) + absi(a.y - start_tile.y) < absi(b.x - start_tile.x) + absi(b.y - start_tile.y)
+		)
+		for candidate in candidates:
+			var path := _get_path_allowing_blocked_start(start_tile, candidate)
+			if path.size() >= 2:
+				return candidate
+	return Vector2i(-1, -1)
 
 func _update_stop_button_visibility() -> void:
 	if is_instance_valid(_stop_button):
@@ -892,12 +888,10 @@ func _find_object_approach_slot(
 	object_tile: Vector2i,
 	reserved_tiles: Array[Vector2i]
 ) -> Vector2i:
-	var best_tile := Vector2i(-1, -1)
-	var best_score := INF
-	var object_world: Vector2 = chunk_manager.call("tile_to_world", object_tile)
+	# Mobile-friendly: test candidates in the nearest ring and stop at the
+	# first reachable slot instead of running AStar for every tile.
 	for radius in range(1, 4):
-		best_tile = Vector2i(-1, -1)
-		best_score = INF
+		var candidates: Array[Vector2i] = []
 		for y in range(-radius, radius + 1):
 			for x in range(-radius, radius + 1):
 				if maxi(absi(x), absi(y)) != radius:
@@ -907,19 +901,15 @@ func _find_object_approach_slot(
 					continue
 				if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
 					continue
-				var path := _get_path_allowing_blocked_start(start_tile, candidate)
-				if path.size() < 2:
-					continue
-				var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
-				var score := float(path.size() - 1) * 1000.0 + candidate_world.distance_to(object_world)
-				if score < best_score:
-					best_score = score
-					best_tile = candidate
-		# Stop at the first reachable ring. Wider searches are only needed
-		# when rocks, units, or terrain block every closer approach tile.
-		if best_tile.x >= 0:
-			return best_tile
-	return best_tile
+				candidates.append(candidate)
+		candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return absi(a.x - start_tile.x) + absi(a.y - start_tile.y) < absi(b.x - start_tile.x) + absi(b.y - start_tile.y)
+		)
+		for candidate in candidates:
+			var path := _get_path_allowing_blocked_start(start_tile, candidate)
+			if path.size() >= 2:
+				return candidate
+	return Vector2i(-1, -1)
 
 func _issue_single_unit_object_order(object_tile: Vector2i) -> void:
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
