@@ -74,3 +74,9 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 - The placeholder Worker turns toward its movement direction and uses a low-cost procedural walk bob. The ground shadow and selection ring remain aligned to the ground. This is a temporary animation foundation; directional sprites and full character animation are future work.
 - Details: `docs/P2_4_UNIT_FACING_AND_WALK_ANIMATION.md`.
+
+
+## P2.5 — Terrain Obstacle Pathing
+
+- Rock outcrops and boulder-cluster tiles block Worker routes; open hills and forest remain traversable, while water remains blocked. Mountain traversal uses a reduced movement speed. Obstacle placement and pathfinding share the same deterministic tile hash.
+- Details: `docs/P2_5_TERRAIN_OBSTACLE_PATHING.md`.
