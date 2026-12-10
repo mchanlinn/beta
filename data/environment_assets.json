@@ -1,0 +1,58 @@
+{
+  "forest": [
+    {
+      "id": "broadleaf_tree",
+      "name": "Broadleaf Tree",
+      "weight": 43
+    },
+    {
+      "id": "conifer_tree",
+      "name": "Conifer Tree",
+      "weight": 29
+    },
+    {
+      "id": "shrub",
+      "name": "Forest Shrub",
+      "weight": 16
+    },
+    {
+      "id": "berry_bush",
+      "name": "Berry Bush",
+      "weight": 8
+    },
+    {
+      "id": "grass_tuft",
+      "name": "Forest Grass",
+      "weight": 4
+    }
+  ],
+  "mountain": [
+    {
+      "id": "rock",
+      "name": "Rock Outcrop",
+      "weight": 58
+    },
+    {
+      "id": "boulder_cluster",
+      "name": "Boulder Cluster",
+      "weight": 20
+    },
+    {
+      "id": "grass_tuft",
+      "name": "Mountain Grass",
+      "weight": 22
+    }
+  ],
+  "grass": [
+    {
+      "id": "grass_tuft",
+      "name": "Grass Tuft",
+      "weight": 7
+    },
+    {
+      "id": "shrub",
+      "name": "Small Shrub",
+      "weight": 2
+    }
+  ]
+}
