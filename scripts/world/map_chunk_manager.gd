@@ -16,6 +16,7 @@ var active_camera: Camera2D
 var active_chunks: Dictionary = {}
 var _wanted_chunks: Dictionary = {}
 var _visible_chunks: Dictionary = {}
+var _last_visible_chunks: Dictionary = {}
 var _pending_chunks: Array[Vector2i] = []
 var _pending_set: Dictionary = {}
 var _pending_head := 0
@@ -154,6 +155,13 @@ func _refresh_chunks() -> void:
 			_enqueue_chunk(key)
 		for key in preload_queue:
 			_enqueue_chunk(key)
+	elif _visible_chunks != _last_visible_chunks:
+		# The camera can move inside the same coarse chunk range. Promote chunks
+		# that have just entered the viewport instead of leaving them behind
+		# older preload work in the pending queue.
+		_reprioritize_pending_chunks(center)
+
+	_last_visible_chunks = _visible_chunks.duplicate()
 
 	# Retain nearby preload chunks without drawing them; recycle distant chunks.
 	for key in active_chunks.keys():
@@ -214,6 +222,36 @@ func _enqueue_chunk(key: Vector2i) -> void:
 		return
 	_pending_set[key] = true
 	_pending_chunks.append(key)
+
+func _reprioritize_pending_chunks(camera_position: Vector2) -> void:
+	var visible_queue: Array[Vector2i] = []
+	var preload_queue: Array[Vector2i] = []
+	for index in range(_pending_head, _pending_chunks.size()):
+		var key: Vector2i = _pending_chunks[index]
+		if not _wanted_chunks.has(key) or active_chunks.has(key):
+			continue
+		if _visible_chunks.has(key):
+			visible_queue.append(key)
+		else:
+			preload_queue.append(key)
+
+	var camera_tile_x := camera_position.x / tile_size.x + camera_position.y / tile_size.y + (map_width - 1) * 0.5
+	var camera_tile_y := camera_position.y / tile_size.y - camera_position.x / tile_size.x + (map_height - 1) * 0.5
+	var camera_chunk := Vector2(camera_tile_x / chunk_size, camera_tile_y / chunk_size)
+	visible_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
+	)
+	preload_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
+	)
+
+	_pending_chunks.clear()
+	_pending_head = 0
+	_pending_set.clear()
+	for key in visible_queue:
+		_enqueue_chunk(key)
+	for key in preload_queue:
+		_enqueue_chunk(key)
 
 func _process_pending_chunks() -> void:
 	var frame_start_usec := Time.get_ticks_usec()
