@@ -133,3 +133,12 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Worker and Transport Boat are explicitly non-attacking; combat units receive initial placeholder values for future balance tuning.
 - UnitActor exposes combat-profile getters and `can_attack()`; no attack execution or automatic damage is added in this stage.
 - Details: `docs/P2_12_UNIT_COMBAT_STATS_FOUNDATION.md`. Godot and Android runtime validation are required.
+
+
+## P2.13 — Basic Unit Combat Loop
+
+- Adds a temporary opposing Roman Swordsman beside the starting Myanmar Worker for combat testing.
+- Select the Myanmar Worker, then tap the red enemy Swordsman to assign an attack target.
+- The selected unit attacks automatically when the target is within its configured tile range; damage uses the attacker's data-driven damage minus the target's armor (minimum 1).
+- Target health bars update through the existing UnitActor health system. The combat target is cleared when either unit dies or the selected unit is deselected.
+- Chasing, projectile visuals, attack animations, combat sound, and full faction/team rules are intentionally deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md`. Godot and Android runtime validation are required.
