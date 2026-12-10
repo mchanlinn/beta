@@ -91,7 +91,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P1.12 • LAYERED ISO ART TEST MAP 220 × 220\nDrag: Move  |  Pinch: Zoom"
+	info.text = "P1.13 • NATURAL SPRITE ATLAS TEST 220 × 220\nDrag: Move  |  Pinch: Zoom"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
