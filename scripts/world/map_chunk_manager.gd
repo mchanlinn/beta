@@ -71,11 +71,7 @@ func _refresh_chunks() -> void:
 	var visible_min := Vector2i(min_tile.x / chunk_size, min_tile.y / chunk_size)
 	var visible_max := Vector2i(max_tile.x / chunk_size, max_tile.y / chunk_size)
 
-	if visible_min == _last_min_chunk and visible_max == _last_max_chunk:
-		return
-	_last_min_chunk = visible_min
-	_last_max_chunk = visible_max
-
+	var range_changed := visible_min != _last_min_chunk or visible_max != _last_max_chunk
 	var map_chunk_max := Vector2i(
 		ceili(float(map_width) / float(chunk_size)) - 1,
 		ceili(float(map_height) / float(chunk_size)) - 1
@@ -88,55 +84,92 @@ func _refresh_chunks() -> void:
 		mini(map_chunk_max.x, visible_max.x + PRELOAD_RING),
 		mini(map_chunk_max.y, visible_max.y + PRELOAD_RING)
 	)
+	var viewport_world_rect := Rect2(center - half_view, view_size)
 
-	_wanted_chunks.clear()
+	# Re-evaluate exact chunk/view intersection while the camera moves inside
+	# the same coarse tile range. This prevents stale visibility at the edges.
 	_visible_chunks.clear()
-	_pending_chunks.clear()
-	_pending_set.clear()
-
-	var visible_queue: Array[Vector2i] = []
-	var preload_queue: Array[Vector2i] = []
 	for chunk_y in range(wanted_min.y, wanted_max.y + 1):
 		for chunk_x in range(wanted_min.x, wanted_max.x + 1):
 			var key := Vector2i(chunk_x, chunk_y)
-			_wanted_chunks[key] = true
-			var is_visible := (
-				chunk_x >= visible_min.x and chunk_x <= visible_max.x
-				and chunk_y >= visible_min.y and chunk_y <= visible_max.y
-			)
-			if is_visible:
+			if _chunk_intersects_view(key, viewport_world_rect):
 				_visible_chunks[key] = true
-			if active_chunks.has(key):
-				continue
-			if chunk_x >= visible_min.x and chunk_x <= visible_max.x and chunk_y >= visible_min.y and chunk_y <= visible_max.y:
-				visible_queue.append(key)
-			else:
-				preload_queue.append(key)
 
-	var camera_tile_x := center.x / tile_size.x + center.y / tile_size.y + (map_width - 1) * 0.5
-	var camera_tile_y := center.y / tile_size.y - center.x / tile_size.x + (map_height - 1) * 0.5
-	var camera_chunk := Vector2(camera_tile_x / chunk_size, camera_tile_y / chunk_size)
+	if range_changed:
+		_last_min_chunk = visible_min
+		_last_max_chunk = visible_max
+		_wanted_chunks.clear()
+		_pending_chunks.clear()
+		_pending_set.clear()
 
-	visible_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
-	)
-	preload_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
-	)
+		var visible_queue: Array[Vector2i] = []
+		var preload_queue: Array[Vector2i] = []
+		for chunk_y in range(wanted_min.y, wanted_max.y + 1):
+			for chunk_x in range(wanted_min.x, wanted_max.x + 1):
+				var key := Vector2i(chunk_x, chunk_y)
+				_wanted_chunks[key] = true
+				if active_chunks.has(key):
+					continue
+				if _visible_chunks.has(key):
+					visible_queue.append(key)
+				else:
+					preload_queue.append(key)
 
-	for key in visible_queue:
-		_enqueue_chunk(key)
-	for key in preload_queue:
-		_enqueue_chunk(key)
+		var camera_tile_x := center.x / tile_size.x + center.y / tile_size.y + (map_width - 1) * 0.5
+		var camera_tile_y := center.y / tile_size.y - center.x / tile_size.x + (map_height - 1) * 0.5
+		var camera_chunk := Vector2(camera_tile_x / chunk_size, camera_tile_y / chunk_size)
 
-	# Keep preload chunks resident but do not render them until they enter the view.
-	# This avoids drawing off-screen terrain sprites and meshes during camera movement.
+		visible_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
+		)
+		preload_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return Vector2(a.x, a.y).distance_squared_to(camera_chunk) < Vector2(b.x, b.y).distance_squared_to(camera_chunk)
+		)
+
+		for key in visible_queue:
+			_enqueue_chunk(key)
+		for key in preload_queue:
+			_enqueue_chunk(key)
+
+	# Retain nearby preload chunks without drawing them; recycle distant chunks.
 	for key in active_chunks.keys():
 		if not _wanted_chunks.has(key):
 			_recycle_chunk(key)
 		else:
 			var chunk: Node2D = active_chunks[key]
 			chunk.visible = _visible_chunks.has(key)
+
+## Test a chunk's projected world-space bounds against the camera viewport.
+## Extra vertical padding accounts for tall tree sprites extending above their tile.
+func _chunk_intersects_view(key: Vector2i, view_rect: Rect2) -> bool:
+	var start_x := key.x * chunk_size
+	var start_y := key.y * chunk_size
+	var end_x := mini(start_x + chunk_size, map_width) - 1
+	var end_y := mini(start_y + chunk_size, map_height) - 1
+	var points := [
+		_tile_world_unchecked(start_x, start_y),
+		_tile_world_unchecked(end_x, start_y),
+		_tile_world_unchecked(start_x, end_y),
+		_tile_world_unchecked(end_x, end_y)
+	]
+	var min_point := Vector2(INF, INF)
+	var max_point := Vector2(-INF, -INF)
+	for point: Vector2 in points:
+		min_point.x = minf(min_point.x, point.x)
+		min_point.y = minf(min_point.y, point.y)
+		max_point.x = maxf(max_point.x, point.x)
+		max_point.y = maxf(max_point.y, point.y)
+	var padding := Vector2(tile_size.x, tile_size.y * 4.0)
+	var chunk_rect := Rect2(min_point - padding, max_point - min_point + padding * 2.0)
+	return chunk_rect.intersects(view_rect)
+
+func _tile_world_unchecked(tile_x: int, tile_y: int) -> Vector2:
+	var centered_x := float(tile_x) - (map_width - 1) * 0.5
+	var centered_y := float(tile_y) - (map_height - 1) * 0.5
+	return Vector2(
+		(centered_x - centered_y) * tile_size.x * 0.5,
+		(centered_x + centered_y) * tile_size.y * 0.5
+	)
 
 func _on_terrain_tile_changed(tile_x: int, tile_y: int, _terrain_id: String) -> void:
 	if tile_x < 0 or tile_y < 0 or tile_x >= map_width or tile_y >= map_height:
