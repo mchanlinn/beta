@@ -313,7 +313,7 @@ func _issue_move_order(target_world: Vector2) -> void:
 	# A tap on a blocked tile is treated as an object interaction target.
 	# The unit is routed to the closest reachable walkable tile beside it.
 	var destination_tile := target_tile
-	var tile_path := PackedVector2Array()
+	var tile_path: Array[Vector2i] = []
 	if _pathfinder.is_point_solid(target_tile):
 		destination_tile = _find_adjacent_walkable_destination(start_tile, target_tile)
 		if destination_tile.x < 0:
@@ -396,7 +396,7 @@ func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vec
 			best_tile = candidate
 	return best_tile
 
-func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Vector2i) -> PackedVector2Array:
+func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Vector2i) -> Array[Vector2i]:
 	var start_was_solid := _pathfinder.is_point_solid(start_tile)
 	if start_was_solid:
 		_pathfinder.set_point_solid(start_tile, false)
