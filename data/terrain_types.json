@@ -24,8 +24,8 @@
     "id": "mountain",
     "name": "Mountain",
     "color": "#77756d",
-    "walkable": false,
-    "movement_multiplier": 0
+    "walkable": true,
+    "movement_multiplier": 0.65
   },
   "dirt": {
     "id": "dirt",
