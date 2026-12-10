@@ -28,6 +28,7 @@ var _selected_units: Array[Node2D] = []
 var _last_tap_msec := 0
 var _last_tap_position := Vector2.ZERO
 var _mouse_press_msec := 0
+var _mouse_double_click := false
 var _selection_box_start := Vector2.ZERO
 var _selection_box_active := false
 var _selection_box: Panel
@@ -208,13 +209,15 @@ func _input(event: InputEvent) -> void:
 			if event.pressed:
 				_mouse_press_position = event.position
 				_mouse_press_msec = Time.get_ticks_msec()
+				_mouse_double_click = event.double_click
 				_mouse_dragging = true
 			else:
 				_mouse_dragging = false
 				if _selection_box_active:
 					_finish_selection_box(event.position)
 				elif event.position.distance_to(_mouse_press_position) <= TAP_SCREEN_THRESHOLD:
-					_select_unit_at_screen_position(event.position, event.double_click)
+					_select_unit_at_screen_position(event.position, _mouse_double_click)
+				_mouse_double_click = false
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_change_zoom(ZOOM_STEP)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
