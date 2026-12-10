@@ -258,7 +258,13 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 	if is_instance_valid(_selected_unit):
 		_issue_move_order(world_position)
 	else:
-		_clear_unit_selection()
+		var tapped_tile: Vector2i = chunk_manager.call("world_to_tile", world_position)
+		if tapped_tile.x >= 0 and _pathfinder_ready and _pathfinder.is_point_solid(tapped_tile):
+			_last_obstacle_target = tapped_tile
+			_update_obstacle_target_marker(tapped_tile)
+		else:
+			_clear_unit_selection()
+			_clear_obstacle_target_marker()
 
 func _clear_unit_selection() -> void:
 	if is_instance_valid(_selected_unit):
