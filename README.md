@@ -26,3 +26,7 @@ Select Single Player from the main menu to open the 220 × 220 isometric terrain
 
 ### P1.5 mobile baseline
 The project defaults to a 30 FPS cap. The world test HUD displays measured FPS and active chunk count. Terrain tiles receive deterministic color variation without adding textures or draw calls. See [P1.5 test notes](docs/P1_5_MOBILE_PERFORMANCE.md) and [P1.6 environment-object notes](docs/P1_6_MAP_ENVIRONMENT_OBJECTS.md). Godot runtime and Android device validation are still required.
+
+
+### P1.14 scenario generation optimization
+The 220 × 220 scenario map now starts as grass and paints rivers, biome ellipses and paths only inside their bounded regions. This replaces the previous full-map per-tile distance checks against every river/path segment and biome center, while preserving terrain priority (water, mountain, forest, dirt, grass). The terrain appearance and natural sprite detail system are retained. The optimization is intended to reduce synchronous map setup time; actual Android startup-time improvement still needs device testing.
