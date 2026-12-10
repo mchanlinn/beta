@@ -42,3 +42,6 @@ The world-test HUD now reports active and pending chunk counts, chunk-manager bu
 
 ### P1.22.1 isometric corner visibility hotfix
 Fast panning exposed black gaps at viewport corners. Visibility now uses a conservative inverse-projected tile/chunk rectangle rather than strict projected chunk-AABB intersection, preferring a few extra edge chunks over false-negative culling. See [P1.22.1 notes](docs/P1_22_1_ISOMETRIC_CORNER_VISIBILITY_HOTFIX.md).
+
+### P1.22.2 preload-ring corner coverage
+The complete wanted chunk window, including the one-chunk preload ring, is now rendered instead of hiding preload chunks until they enter the narrower viewport rectangle. This trades modest extra overdraw for safer edge coverage during fast panning. See [P1.22.2 notes](docs/P1_22_2_PRELOAD_RING_CORNER_COVERAGE.md).
