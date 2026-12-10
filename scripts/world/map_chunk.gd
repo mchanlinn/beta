@@ -316,32 +316,44 @@ func _build_environment_prop(
 ) -> void:
 	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
 	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
-	var roll := posmod(stable_hash, 100)
+	var group := ""
+	match terrain_id:
+		"forest":
+			group = "forest"
+		"mountain":
+			group = "mountain"
+		"grass":
+			group = "grass"
+		_:
+			return
 
-	if terrain_id == "forest":
-		var forest_roll := posmod(stable_hash * 7, 100)
-		if forest_roll < 43:
+	var asset_id := _pick_environment_asset(group, stable_hash % 100)
+	match asset_id:
+		"broadleaf_tree":
 			_append_broadleaf_tree(center, stable_hash, vertices, colors, indices)
-		elif forest_roll < 72:
+		"conifer_tree":
 			_append_conifer_tree(center, stable_hash, vertices, colors, indices)
-		elif forest_roll < 88:
+		"shrub":
 			_append_shrub(center, stable_hash, false, vertices, colors, indices)
-		elif forest_roll < 96:
+		"berry_bush":
 			_append_berry_bush(center, stable_hash, vertices, colors, indices)
-		else:
+		"grass_tuft":
 			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
-	elif terrain_id == "mountain":
-		if roll < 58:
+		"rock":
 			_append_rock(center, stable_hash, vertices, colors, indices)
-		elif roll < 78:
+		"boulder_cluster":
 			_append_boulder_cluster(center, stable_hash, vertices, colors, indices)
-		else:
-			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
-	elif terrain_id == "grass":
-		if roll < 7:
-			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
-		elif roll < 9:
-			_append_shrub(center, stable_hash, true, vertices, colors, indices)
+
+func _pick_environment_asset(group: String, roll: int) -> String:
+	var entries: Array = _environment_assets.get(group, [])
+	var cursor := 0
+	for entry in entries:
+		if not entry is Dictionary:
+			continue
+		cursor += int(entry.get("weight", 0))
+		if roll < cursor:
+			return str(entry.get("id", ""))
+	return ""
 
 func _append_broadleaf_tree(
 	center: Vector2, variant: int,
