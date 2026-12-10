@@ -16,6 +16,8 @@ var _tile_mesh: ArrayMesh
 var _cliff_mesh: ArrayMesh
 var _ground_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
+var _detail_mesh: ArrayMesh
+var _water_segments := PackedVector2Array()
 var _grid_segments := PackedVector2Array()
 
 func configure(
@@ -53,6 +55,10 @@ func _build_geometry() -> void:
 	var prop_vertices := PackedVector2Array()
 	var prop_colors := PackedColorArray()
 	var prop_indices := PackedInt32Array()
+	var detail_vertices := PackedVector2Array()
+	var detail_colors := PackedColorArray()
+	var detail_indices := PackedInt32Array()
+	_water_segments = PackedVector2Array()
 	_grid_segments = PackedVector2Array()
 
 	var start_x := chunk_x * chunk_size
@@ -89,6 +95,7 @@ func _build_geometry() -> void:
 			]))
 
 			_build_cliff_faces(tile_x, tile_y, center, elevation, cliff_vertices, cliff_colors, cliff_indices)
+			_build_water_and_shore_details(tile_x, tile_y, center, detail_vertices, detail_colors, detail_indices)
 
 			_build_terrain_ground(
 				tile_x,
@@ -112,6 +119,7 @@ func _build_geometry() -> void:
 	_cliff_mesh = _create_mesh(cliff_vertices, cliff_colors, cliff_indices)
 	_ground_mesh = _create_mesh(ground_vertices, ground_colors, ground_indices)
 	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
+	_detail_mesh = _create_mesh(detail_vertices, detail_colors, detail_indices)
 
 func _get_local_tile_center(tile_x: int, tile_y: int) -> Vector2:
 	return Vector2(
@@ -128,6 +136,76 @@ func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
 	var brightness := 0.94 + float(variation_step) * 0.02
 	return base_color * brightness
 
+
+
+func _build_water_and_shore_details(
+	tile_x: int,
+	tile_y: int,
+	center: Vector2,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var half_w := tile_size.x * 0.5
+	var half_h := tile_size.y * 0.5
+
+	if terrain_id == "water":
+		# Small broken highlights suggest moving water without adding per-tile nodes.
+		var phase := posmod(tile_x * 13 + tile_y * 7, 5)
+		for band in range(2):
+			var y_offset := -5.0 + float(band) * 10.0 + float(phase)
+			var half_span := 7.0 + float(posmod(tile_x + tile_y + band, 4)) * 2.0
+			var line_y := center.y + y_offset
+			var x_limit := half_w * (1.0 - absf(y_offset) / half_h) * 0.62
+			if x_limit > 2.0:
+				_water_segments.append_array(PackedVector2Array([
+					Vector2(center.x - minf(half_span, x_limit), line_y),
+					Vector2(center.x + minf(half_span, x_limit), line_y)
+				]))
+		return
+
+	var right_water := TerrainData.get_tile_type(tile_x + 1, tile_y) == "water"
+	var bottom_water := TerrainData.get_tile_type(tile_x, tile_y + 1) == "water"
+	var left_water := TerrainData.get_tile_type(tile_x - 1, tile_y) == "water"
+	var top_water := TerrainData.get_tile_type(tile_x, tile_y - 1) == "water"
+
+	var top := center + Vector2(0.0, -half_h)
+	var right := center + Vector2(half_w, 0.0)
+	var bottom := center + Vector2(0.0, half_h)
+	var left := center + Vector2(-half_w, 0.0)
+	var shore_color := Color("#b8a477")
+
+	if right_water:
+		_append_shore_strip(right, bottom, center, shore_color, vertices, colors, indices)
+	if bottom_water:
+		_append_shore_strip(bottom, left, center, shore_color.darkened(0.08), vertices, colors, indices)
+	if left_water:
+		_append_shore_strip(left, top, center, shore_color, vertices, colors, indices)
+	if top_water:
+		_append_shore_strip(top, right, center, shore_color.lightened(0.06), vertices, colors, indices)
+
+func _append_shore_strip(
+	edge_a: Vector2,
+	edge_b: Vector2,
+	center: Vector2,
+	color: Color,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var inward := (center - (edge_a + edge_b) * 0.5).normalized() * 3.5
+	var base := vertices.size()
+	vertices.append_array(PackedVector2Array([
+		edge_a, edge_b, edge_b + inward, edge_a + inward
+	]))
+	colors.append_array(PackedColorArray([
+		color, color.darkened(0.06), color.lightened(0.04), color
+	]))
+	indices.append_array(PackedInt32Array([
+		base, base + 1, base + 2,
+		base, base + 2, base + 3
+	]))
 
 func _build_cliff_faces(
 	tile_x: int,
@@ -358,9 +436,13 @@ func _draw() -> void:
 		draw_mesh(_cliff_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _tile_mesh != null and _tile_mesh.get_surface_count() > 0:
 		draw_mesh(_tile_mesh, null, Transform2D.IDENTITY, Color.WHITE)
+	if _detail_mesh != null and _detail_mesh.get_surface_count() > 0:
+		draw_mesh(_detail_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _ground_mesh != null and _ground_mesh.get_surface_count() > 0:
 		draw_mesh(_ground_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if not _grid_segments.is_empty():
 		draw_multiline(_grid_segments, GRID_COLOR, 1.0, true)
+	if not _water_segments.is_empty():
+		draw_multiline(_water_segments, Color("#91c9d4"), 1.4, true)
 	if _prop_mesh != null and _prop_mesh.get_surface_count() > 0:
 		draw_mesh(_prop_mesh, null, Transform2D.IDENTITY, Color.WHITE)
