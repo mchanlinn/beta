@@ -40,11 +40,15 @@ func _process(delta: float) -> void:
 	var active_chunks: Variant = chunk_manager.get("active_chunks")
 	if active_chunks is Dictionary:
 		chunk_count = active_chunks.size()
+	var stats: Dictionary = chunk_manager.call("get_streaming_stats")
 
-	_performance_label.text = "FPS: %d / %d   •   Chunks: %d" % [
+	_performance_label.text = "FPS: %d / %d   •   Active: %d\nPending: %d   •   Build: %.2f ms   •   Last chunk: %.2f ms" % [
 		Engine.get_frames_per_second(),
 		TARGET_FPS,
-		chunk_count
+		chunk_count,
+		int(stats.get("pending", 0)),
+		float(stats.get("frame_build_ms", 0.0)),
+		float(stats.get("last_chunk_build_ms", 0.0))
 	]
 
 func _build_world() -> void:
@@ -91,7 +95,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P1.21 • DYNAMIC VISIBLE-CHUNK PRIORITY 220 × 220\nDrag: Move  |  Pinch: Zoom"
+	info.text = "P1.22 • CHUNK STREAMING TELEMETRY 220 × 220\nDrag: Move  |  Pinch: Zoom"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
