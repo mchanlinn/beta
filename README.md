@@ -137,8 +137,8 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 ## P2.13 — Basic Unit Combat Loop
 
-- Adds a temporary opposing Roman Swordsman beside the starting Myanmar Worker for combat testing.
-- Select the Myanmar Worker, then tap the red enemy Swordsman to assign an attack target.
-- The selected unit attacks automatically when the target is within its configured tile range; damage uses the attacker's data-driven damage minus the target's armor (minimum 1).
-- Target health bars update through the existing UnitActor health system. The combat target is cleared when either unit dies or the selected unit is deselected.
-- Chasing, projectile visuals, attack animations, combat sound, and full faction/team rules are intentionally deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md`. Godot and Android runtime validation are required.
+- Keeps the Myanmar Worker for movement tests and adds a separate allied Myanmar Swordsman as the combat test actor, plus an opposing Roman Swordsman.
+- Select the Myanmar Swordsman, then tap the red enemy Swordsman to assign an attack target, including when the enemy is outside attack range.
+- The selected Swordsman automatically moves toward a reachable tile inside attack range, then attacks on its configured cooldown.
+- Damage uses the attacker's data-driven damage minus the target's armor (minimum 1); target health bars update through UnitActor.
+- Chasing is limited to this direct test-target pursuit; advanced target reacquisition, projectile visuals, attack animations, combat sound, and full faction/team rules remain deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md`. Godot and Android runtime validation are required.
