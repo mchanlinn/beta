@@ -350,17 +350,25 @@ func _recycle_chunk(key: Vector2i) -> void:
 ## Find a rendered environment object at a world-space position.
 ## Active chunks are checked back-to-front; each chunk checks sprites in reverse painter order.
 func get_environment_object_at_world(world_position: Vector2) -> Dictionary:
-	var chunk_keys: Array = active_chunks.keys()
-	for index in range(chunk_keys.size() - 1, -1, -1):
-		var key: Vector2i = chunk_keys[index]
+	var best_hit: Dictionary = {}
+	var best_depth := -1
+	var best_x := -1
+	for key in active_chunks.keys():
 		var chunk: Node2D = active_chunks[key]
 		if not is_instance_valid(chunk) or not chunk.visible:
 			continue
 		var local_position := chunk.to_local(world_position)
 		var hit: Dictionary = chunk.call("hit_test_environment_object", local_position)
-		if not hit.is_empty():
-			return hit
-	return {}
+		if hit.is_empty():
+			continue
+		var tile: Vector2i = hit["tile"]
+		var depth := tile.x + tile.y
+		# Across chunk boundaries, use the same x+y painter depth as terrain props.
+		if depth > best_depth or (depth == best_depth and tile.x > best_x):
+			best_hit = hit
+			best_depth = depth
+			best_x = tile.x
+	return best_hit
 
 ## Convert a world-space point to the nearest isometric tile coordinate.
 ## Returns (-1, -1) when the resulting tile lies outside the map.
