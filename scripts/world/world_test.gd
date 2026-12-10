@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 	# Keep the destination marker visible while the selected unit is travelling.
 	# Hide it as soon as the unit reaches its destination or stops.
 	if is_instance_valid(_obstacle_target_marker) and _obstacle_target_marker.visible:
-		if not is_instance_valid(_selected_unit) or not bool(_selected_unit.call("is_moving")):
+		if not is_instance_valid(_selected_unit) or (not bool(_selected_unit.call("is_moving")) and not is_instance_valid(_combat_target)):
 			_clear_obstacle_target_marker()
 
 	_performance_refresh_timer += delta
@@ -296,7 +296,7 @@ func _spawn_test_worker() -> void:
 
 func _spawn_test_enemy() -> void:
 	# Temporary opposing unit for validating the first combat loop.
-	var tile := Vector2i(MAP_WIDTH / 2 + 5, MAP_HEIGHT / 2)
+	var tile := Vector2i(MAP_WIDTH / 2 + 1, MAP_HEIGHT / 2)
 	var enemy: Node2D = UNIT_ACTOR_SCENE.instantiate()
 	if not enemy.call("configure", "swordsman", "rome", chunk_manager.call("tile_to_world", tile)):
 		enemy.queue_free()
@@ -344,6 +344,8 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			if selected_civ != target_civ and bool(_selected_unit.call("can_attack")):
 				_set_combat_target(nearest_unit)
 				return
+		_combat_target = null
+		_combat_cooldown_timer = 0.0
 		if is_instance_valid(_selected_unit):
 			_selected_unit.call("set_selected", false)
 		_selected_unit = nearest_unit
@@ -436,6 +438,8 @@ func _build_pathfinder() -> void:
 	_pathfinder_ready = true
 
 func _issue_move_order(target_world: Vector2) -> void:
+	_combat_target = null
+	_combat_cooldown_timer = 0.0
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
 		return
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
@@ -477,6 +481,8 @@ func _issue_move_order(target_world: Vector2) -> void:
 ## Treat a tapped tree/rock sprite as occupied even when its terrain tile
 ## (for example forest) is normally walkable. Route to a reachable neighbor.
 func _issue_move_order_to_object(object_tile: Vector2i) -> void:
+	_combat_target = null
+	_combat_cooldown_timer = 0.0
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
 		return
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
