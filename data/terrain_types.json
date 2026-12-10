@@ -4,14 +4,14 @@
     "name": "Grassland",
     "color": "#526b3d",
     "walkable": true,
-    "movement_multiplier": 1.0
+    "movement_multiplier": 1
   },
   "water": {
     "id": "water",
     "name": "Water",
     "color": "#397b9b",
     "walkable": false,
-    "movement_multiplier": 0.0
+    "movement_multiplier": 0
   },
   "forest": {
     "id": "forest",
@@ -25,6 +25,13 @@
     "name": "Mountain",
     "color": "#77756d",
     "walkable": false,
-    "movement_multiplier": 0.0
+    "movement_multiplier": 0
+  },
+  "dirt": {
+    "id": "dirt",
+    "name": "Dirt Path",
+    "color": "#9b8055",
+    "walkable": true,
+    "movement_multiplier": 0.9
   }
 }
