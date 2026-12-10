@@ -143,3 +143,13 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Damage uses the attacker's data-driven damage minus the target's armor (minimum 1); target health bars update through UnitActor.
 - Combat pursuit tracks the enemy's current tile: when the target moves into another tile, the attacker cancels its stale route and calculates a new approach path. When the attacker reaches attack range, it stops moving before applying attacks.
 - This remains a single selected-attacker / single-target test loop; group orders, target prioritization, projectile visuals, attack animations, combat sound, and full faction/team rules remain deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md` and `docs/P2_14_DYNAMIC_COMBAT_PURSUIT.md`. Godot and Android runtime validation are required.
+
+
+## P2.15 — RTS Unit Selection
+
+- Double tap/click a friendly unit to select all visible living units of the same civilization and type.
+- Long-press (350 ms) and drag to select a group with a visible selection rectangle.
+- Selected groups can move to a shared destination; STOP halts all selected units.
+- Enemy taps assign an attack order to the lead selected combat unit. Multi-unit focus fire and formation spacing are deferred.
+- Existing camera pan, pinch zoom, environment-object tapping, and combat pursuit are retained.
+- Details: `docs/P2_15_RTS_UNIT_SELECTION.md`. Godot import and Android touch validation are required.
