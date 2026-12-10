@@ -22,7 +22,7 @@ Historical real-time strategy game built with Godot 4.
 - Do not commit Godot's generated `.godot/` cache.
 
 ## Development
-Select Single Player from the main menu to open the 220 × 220 isometric terrain test. Drag to pan; use the mouse wheel or mobile pinch gesture to zoom. Terrain types include grass, water, forest and mountain. Forest and mountain chunks now generate lightweight batched tree/rock props. Terrain overrides can be saved locally; unit movement, minimap and combat remain future stages.
+Select Single Player from the main menu to open the 220 × 220 isometric terrain test. Drag to pan; use the mouse wheel or mobile pinch gesture to zoom. Terrain types include grass, water, forest and mountain. Forest and mountain chunks generate deterministic batched natural props with isometric painter ordering and ground shadows. Terrain overrides can be saved locally; unit movement, minimap and combat remain future stages.
 
 ### P1.5 mobile baseline
 The project defaults to a 30 FPS cap. The world test HUD displays measured FPS and active chunk count. Terrain tiles receive deterministic color variation without adding textures or draw calls. See [P1.5 test notes](docs/P1_5_MOBILE_PERFORMANCE.md) and [P1.6 environment-object notes](docs/P1_6_MAP_ENVIRONMENT_OBJECTS.md). Godot runtime and Android device validation are still required.
