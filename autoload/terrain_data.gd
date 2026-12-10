@@ -47,6 +47,14 @@ func get_tile_type(tile_x: int, tile_y: int) -> String:
 
 func _build_scenario_map() -> void:
 	_scenario_types.clear()
+
+	# Start with grass, then paint only the bounded regions that need another
+	# terrain type. This avoids testing every river, path and biome center for
+	# every tile during the synchronous startup phase.
+	for y in range(map_height):
+		for x in range(map_width):
+			_scenario_types[_tile_key(x, y)] = "grass"
+
 	var main_river := PackedVector2Array([
 		Vector2(26, -8), Vector2(42, 28), Vector2(78, 54),
 		Vector2(112, 83), Vector2(146, 112), Vector2(174, 148),
@@ -73,32 +81,61 @@ func _build_scenario_map() -> void:
 		Vector3(64, 202, 10)
 	]
 
-	for y in range(map_height):
-		for x in range(map_width):
-			var point := Vector2(float(x), float(y))
-			var terrain := "grass"
+	# Paint order preserves the original terrain priority:
+	# water > mountain > forest > dirt path > grass.
+	_paint_polyline(main_river, 2.35, "water", true)
+	_paint_polyline(lower_river, 2.0, "water", true)
 
-			if _distance_to_polyline(point, main_river) < 2.35 or _distance_to_polyline(point, lower_river) < 2.0:
-				terrain = "water"
-			else:
-				for center_data in mountain_centers:
-					if _inside_ellipse(point, center_data):
-						terrain = "mountain"
-						break
+	for center_data in mountain_centers:
+		_paint_ellipse(center_data, "mountain", true)
+	for center_data in forest_centers:
+		_paint_ellipse(center_data, "forest", true)
+	for path_line in paths:
+		_paint_polyline(path_line, 1.7, "dirt", false)
 
-				if terrain == "grass":
-					for center_data in forest_centers:
-						if _inside_ellipse(point, center_data):
-							terrain = "forest"
-							break
+func _paint_ellipse(center_data: Vector3, terrain_id: String, skip_water: bool) -> void:
+	var radius_x := center_data.z
+	var radius_y := center_data.z * 0.72
+	var min_x := maxi(0, floori(center_data.x - radius_x))
+	var max_x := mini(map_width - 1, ceili(center_data.x + radius_x))
+	var min_y := maxi(0, floori(center_data.y - radius_y))
+	var max_y := mini(map_height - 1, ceili(center_data.y + radius_y))
 
-				if terrain == "grass":
-					for path_line in paths:
-						if _distance_to_polyline(point, path_line) < 1.7:
-							terrain = "dirt"
-							break
+	for y in range(min_y, max_y + 1):
+		for x in range(min_x, max_x + 1):
+			var key := _tile_key(x, y)
+			var current := str(_scenario_types.get(key, "grass"))
+			if skip_water and current == "water":
+				continue
+			if terrain_id == "forest" and current != "grass":
+				continue
+			var dx := (float(x) - center_data.x) / radius_x
+			var dy := (float(y) - center_data.y) / radius_y
+			if dx * dx + dy * dy < 1.0:
+				_scenario_types[key] = terrain_id
 
-			_scenario_types[_tile_key(x, y)] = terrain
+func _paint_polyline(line: PackedVector2Array, width: float, terrain_id: String, overwrite: bool) -> void:
+	for index in range(line.size() - 1):
+		var a := line[index]
+		var b := line[index + 1]
+		var segment := b - a
+		var length_squared := segment.length_squared()
+		var min_x := maxi(0, floori(minf(a.x, b.x) - width))
+		var max_x := mini(map_width - 1, ceili(maxf(a.x, b.x) + width))
+		var min_y := maxi(0, floori(minf(a.y, b.y) - width))
+		var max_y := mini(map_height - 1, ceili(maxf(a.y, b.y) + width))
+
+		for y in range(min_y, max_y + 1):
+			for x in range(min_x, max_x + 1):
+				var key := _tile_key(x, y)
+				if not overwrite and str(_scenario_types.get(key, "grass")) != "grass":
+					continue
+				var point := Vector2(float(x), float(y))
+				var factor := 0.0
+				if length_squared > 0.0:
+					factor = clampf((point - a).dot(segment) / length_squared, 0.0, 1.0)
+				if point.distance_squared_to(a + segment * factor) <= width * width:
+					_scenario_types[key] = terrain_id
 
 func _inside_ellipse(point: Vector2, center_data: Vector3) -> bool:
 	var dx := (point.x - center_data.x) / center_data.z
