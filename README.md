@@ -141,4 +141,5 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Select the Myanmar Swordsman, then tap the red enemy Swordsman to assign an attack target, including when the enemy is outside attack range.
 - The selected Swordsman automatically moves toward a reachable tile inside attack range, then attacks on its configured cooldown.
 - Damage uses the attacker's data-driven damage minus the target's armor (minimum 1); target health bars update through UnitActor.
-- Chasing is limited to this direct test-target pursuit; advanced target reacquisition, projectile visuals, attack animations, combat sound, and full faction/team rules remain deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md`. Godot and Android runtime validation are required.
+- Combat pursuit tracks the enemy's current tile: when the target moves into another tile, the attacker cancels its stale route and calculates a new approach path. When the attacker reaches attack range, it stops moving before applying attacks.
+- This remains a single selected-attacker / single-target test loop; group orders, target prioritization, projectile visuals, attack animations, combat sound, and full faction/team rules remain deferred. See `docs/P2_13_BASIC_UNIT_COMBAT_LOOP.md` and `docs/P2_14_DYNAMIC_COMBAT_PURSUIT.md`. Godot and Android runtime validation are required.
