@@ -57,3 +57,9 @@ The chunk preload ring is increased from one to two chunks around the viewport t
 
 ### P2.1 unit actor foundation
 Added a reusable UnitActor scene/script that reads existing unit definitions from DataRegistry, stores civilization identity and world position, exposes selection/alive state, and draws a temporary low-cost placeholder marker. Unit spawning, touch selection, movement, and combat are not included yet. See [P2.1 notes](docs/P2_1_UNIT_ACTOR_FOUNDATION.md). Godot and Android validation are still required.
+
+## P2.2 — Unit Spawn & Touch Selection
+
+- Spawns a test Myanmar Worker at the map center and supports tap/click selection with a visible selection ring.
+- Empty-ground tap clears selection; camera pan and zoom gestures remain available.
+- Details: `docs/P2_2_UNIT_SPAWN_AND_TOUCH_SELECTION.md`.
