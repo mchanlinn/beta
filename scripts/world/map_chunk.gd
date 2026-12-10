@@ -664,21 +664,36 @@ func _create_mesh(
 
 ## Return the front-most environment sprite under a chunk-local point.
 ## The sprite rectangle matches the same destination rectangle used by _draw().
+## Return the nearest environment sprite under a chunk-local point.
+## Expanded bounds compensate for transparent atlas padding and small mobile targets.
 func hit_test_environment_object(local_position: Vector2) -> Dictionary:
-	for index in range(_sprite_draws.size() - 1, -1, -1):
-		var sprite_data: Dictionary = _sprite_draws[index]
+	var best_result: Dictionary = {}
+	var best_distance := INF
+	for sprite_data in _sprite_draws:
 		var sprite_position: Vector2 = sprite_data["position"]
 		var sprite_size: Vector2 = sprite_data["size"]
 		var destination := Rect2(
 			sprite_position - Vector2(sprite_size.x * 0.5, sprite_size.y),
 			sprite_size
 		)
-		if destination.has_point(local_position):
-			return {
+		var asset_id := str(sprite_data["asset_id"])
+		var hit_bounds := destination.grow(9.0)
+		if asset_id == "rock" or asset_id == "boulder_cluster":
+			hit_bounds = destination.grow(13.0)
+		if not hit_bounds.has_point(local_position):
+			continue
+
+		# Use the visible sprite's lower-center anchor for proximity scoring.
+		# This avoids a later overlapping sprite's transparent bounds stealing the tap.
+		var anchor := sprite_position
+		var distance := local_position.distance_squared_to(anchor)
+		if distance < best_distance:
+			best_distance = distance
+			best_result = {
 				"tile": sprite_data["tile"],
-				"object_id": str(sprite_data["asset_id"])
+				"object_id": asset_id
 			}
-	return {}
+	return best_result
 
 func _draw() -> void:
 	if _cliff_mesh != null and _cliff_mesh.get_surface_count() > 0:
