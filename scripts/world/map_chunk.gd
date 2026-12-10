@@ -23,6 +23,12 @@ var _environment_assets: Dictionary = {}
 var _sprite_draws: Array[Dictionary] = []
 var _water_segments := PackedVector2Array()
 var _grid_segments := PackedVector2Array()
+var _cache_min_x := 0
+var _cache_min_y := 0
+var _cache_width := 0
+var _cached_terrain := PackedByteArray()
+var _cached_elevation := PackedInt32Array()
+var _terrain_definitions: Dictionary = {}
 
 func configure(
 	new_chunk_x: int,
@@ -74,13 +80,14 @@ func _build_geometry() -> void:
 	var start_y := chunk_y * chunk_size
 	var end_x := mini(start_x + chunk_size, map_width)
 	var end_y := mini(start_y + chunk_size, map_height)
+	_cache_chunk_terrain(start_x, start_y, end_x, end_y)
 	var half_w := tile_size.x * 0.5
 	var half_h := tile_size.y * 0.5
 
 	for tile_y in range(start_y, end_y):
 		for tile_x in range(start_x, end_x):
 			var ground_center := _get_local_tile_center(tile_x, tile_y)
-			var elevation := TerrainData.get_tile_elevation(tile_x, tile_y)
+			var elevation := _cached_elevation_at(tile_x, tile_y)
 			var center := ground_center + Vector2(0.0, -float(elevation) * 10.0)
 			var top := center + Vector2(0.0, -half_h)
 			var right := center + Vector2(half_w, 0.0)
@@ -89,7 +96,7 @@ func _build_geometry() -> void:
 			var base_index := vertices.size()
 			vertices.append_array(PackedVector2Array([top, right, bottom, left]))
 
-			var tile_color := _get_tile_display_color(tile_x, tile_y)
+			var tile_color := _get_tile_display_color(tile_x, tile_y, _cached_terrain_id(tile_x, tile_y))
 			for _vertex in range(4):
 				colors.append(tile_color)
 
@@ -123,7 +130,7 @@ func _build_geometry() -> void:
 			if tile_y < start_y or tile_y >= end_y:
 				continue
 			var ground_center := _get_local_tile_center(tile_x, tile_y)
-			var elevation := TerrainData.get_tile_elevation(tile_x, tile_y)
+			var elevation := _cached_elevation_at(tile_x, tile_y)
 			var center := ground_center + Vector2(0.0, -float(elevation) * 10.0)
 			_build_environment_shadow(
 				tile_x, tile_y, center,
@@ -141,14 +148,53 @@ func _build_geometry() -> void:
 	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
 	_detail_mesh = _create_mesh(detail_vertices, detail_colors, detail_indices)
 
+func _cache_chunk_terrain(start_x: int, start_y: int, end_x: int, end_y: int) -> void:
+	# Cache a one-tile border for shoreline and cliff neighbor checks.
+	_cache_min_x = start_x - 1
+	_cache_min_y = start_y - 1
+	_cache_width = end_x - start_x + 2
+	var cache_size := _cache_width * (end_y - start_y + 2)
+	_cached_terrain.resize(cache_size)
+	_cached_elevation.resize(cache_size)
+	_terrain_definitions = TerrainData.get_terrain_definitions()
+	for y in range(_cache_min_y, end_y + 1):
+		for x in range(_cache_min_x, end_x + 1):
+			var index := _cache_index(x, y)
+			var terrain_id := TerrainData.get_tile_type(x, y)
+			_cached_terrain[index] = _terrain_code(terrain_id)
+			_cached_elevation[index] = TerrainData.get_tile_elevation(x, y)
+
+func _cache_index(tile_x: int, tile_y: int) -> int:
+	return (tile_y - _cache_min_y) * _cache_width + tile_x - _cache_min_x
+
+func _cached_terrain_id(tile_x: int, tile_y: int) -> String:
+	match _cached_terrain[_cache_index(tile_x, tile_y)]:
+		1: return "water"
+		2: return "mountain"
+		3: return "forest"
+		4: return "dirt"
+		_: return "grass"
+
+func _cached_elevation_at(tile_x: int, tile_y: int) -> int:
+	return _cached_elevation[_cache_index(tile_x, tile_y)]
+
+func _terrain_code(terrain_id: String) -> int:
+	match terrain_id:
+		"water": return 1
+		"mountain": return 2
+		"forest": return 3
+		"dirt": return 4
+		_: return 0
+
 func _get_local_tile_center(tile_x: int, tile_y: int) -> Vector2:
 	return Vector2(
 		(float(tile_x - chunk_x * chunk_size) - float(tile_y - chunk_y * chunk_size)) * tile_size.x * 0.5,
 		(float(tile_x - chunk_x * chunk_size) + float(tile_y - chunk_y * chunk_size)) * tile_size.y * 0.5
 	)
 
-func _get_tile_display_color(tile_x: int, tile_y: int) -> Color:
-	var base_color := TerrainData.get_tile_color(tile_x, tile_y)
+func _get_tile_display_color(tile_x: int, tile_y: int, terrain_id: String) -> Color:
+	var definition: Dictionary = _terrain_definitions.get(terrain_id, {})
+	var base_color := Color(str(definition.get("color", "#526b3d")))
 	var variation_step := posmod(
 		tile_x * 17 + tile_y * 31 + posmod(tile_x * tile_y, 13),
 		7
@@ -166,7 +212,7 @@ func _build_water_and_shore_details(
 	colors: PackedColorArray,
 	indices: PackedInt32Array
 ) -> void:
-	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var terrain_id := _cached_terrain_id(tile_x, tile_y)
 	var half_w := tile_size.x * 0.5
 	var half_h := tile_size.y * 0.5
 
@@ -185,10 +231,10 @@ func _build_water_and_shore_details(
 				]))
 		return
 
-	var right_water := tile_x + 1 < map_width and TerrainData.get_tile_type(tile_x + 1, tile_y) == "water"
-	var bottom_water := tile_y + 1 < map_height and TerrainData.get_tile_type(tile_x, tile_y + 1) == "water"
-	var left_water := tile_x > 0 and TerrainData.get_tile_type(tile_x - 1, tile_y) == "water"
-	var top_water := tile_y > 0 and TerrainData.get_tile_type(tile_x, tile_y - 1) == "water"
+	var right_water := tile_x + 1 < map_width and _cached_terrain_id(tile_x + 1, tile_y) == "water"
+	var bottom_water := tile_y + 1 < map_height and _cached_terrain_id(tile_x, tile_y + 1) == "water"
+	var left_water := tile_x > 0 and _cached_terrain_id(tile_x - 1, tile_y) == "water"
+	var top_water := tile_y > 0 and _cached_terrain_id(tile_x, tile_y - 1) == "water"
 
 	var top := center + Vector2(0.0, -half_h)
 	var right := center + Vector2(half_w, 0.0)
@@ -247,7 +293,7 @@ func _build_cliff_faces(
 
 	# Only the two south-facing isometric edges receive visible cliff walls.
 	# This keeps the tile's upper edges clean and avoids duplicate wall faces.
-	var east_drop := elevation - TerrainData.get_tile_elevation(tile_x + 1, tile_y)
+	var east_drop := elevation - _cached_elevation_at(tile_x + 1, tile_y)
 	if east_drop > 0:
 		_append_cliff_quad(
 			right, bottom, east_drop,
@@ -255,7 +301,7 @@ func _build_cliff_faces(
 			vertices, colors, indices
 		)
 
-	var south_drop := elevation - TerrainData.get_tile_elevation(tile_x, tile_y + 1)
+	var south_drop := elevation - _cached_elevation_at(tile_x, tile_y + 1)
 	if south_drop > 0:
 		_append_cliff_quad(
 			bottom, left, south_drop,
@@ -294,7 +340,7 @@ func _build_terrain_ground(
 	colors: PackedColorArray,
 	indices: PackedInt32Array
 ) -> void:
-	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var terrain_id := _cached_terrain_id(tile_x, tile_y)
 	if terrain_id != "forest" and terrain_id != "mountain":
 		return
 
@@ -332,7 +378,7 @@ func _build_environment_shadow(
 	colors: PackedColorArray,
 	indices: PackedInt32Array
 ) -> void:
-	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var terrain_id := _cached_terrain_id(tile_x, tile_y)
 	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
 	var group := ""
 	match terrain_id:
@@ -387,7 +433,7 @@ func _build_environment_prop(
 	tile_x: int, tile_y: int, center: Vector2,
 	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
 ) -> void:
-	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var terrain_id := _cached_terrain_id(tile_x, tile_y)
 	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
 	var group := ""
 	match terrain_id:
