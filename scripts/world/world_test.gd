@@ -547,6 +547,8 @@ func _set_selected_units(units: Array) -> void:
 			old_unit.call("set_selected", false)
 	_selected_units.clear()
 	var chosen_civ := ""
+	var first_unit: Node2D
+	var first_combat_unit: Node2D
 	for unit in units:
 		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
 			continue
@@ -557,7 +559,13 @@ func _set_selected_units(units: Array) -> void:
 			continue
 		_selected_units.append(unit)
 		unit.call("set_selected", true)
-	_selected_unit = _selected_units[0] if not _selected_units.is_empty() else null
+		if not is_instance_valid(first_unit):
+			first_unit = unit
+		if not is_instance_valid(first_combat_unit) and bool(unit.call("can_attack")):
+			first_combat_unit = unit
+	# Use a combat-capable actor as the lead when the group contains one.
+	# This lets a mixed Worker + Swordsman box selection issue attack orders.
+	_selected_unit = first_combat_unit if is_instance_valid(first_combat_unit) else first_unit
 	_update_stop_button_visibility()
 
 func _select_all_matching_units(reference_unit: Node2D) -> void:
