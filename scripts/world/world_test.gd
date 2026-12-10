@@ -813,39 +813,95 @@ func _issue_move_order(target_world: Vector2) -> void:
 	_update_obstacle_target_marker(destination_tile, _pathfinder.is_point_solid(target_tile))
 
 ## Treat a tapped tree/rock sprite as occupied even when its terrain tile
-## (for example forest) is normally walkable. Route to a reachable neighbor.
+## (for example forest) is normally walkable. Assign each selected unit a
+## different reachable adjacent tile so a group does not stack at one point.
 func _issue_group_object_order(object_tile: Vector2i) -> void:
-	var recipients: Array[Node2D] = []
-	for unit in _selected_units:
-		if is_instance_valid(unit) and bool(unit.get("is_alive")):
-			recipients.append(unit)
-	if recipients.is_empty():
-		return
-	var primary := _selected_unit
-	for unit in recipients:
-		_selected_unit = unit
-		_issue_single_unit_object_order(object_tile)
-	_selected_unit = primary
-
-func _issue_move_order_to_object(object_tile: Vector2i) -> void:
-	# Send the same obstacle interaction order to every selected friendly unit.
 	var recipients: Array[Node2D] = []
 	for unit in _selected_units:
 		if is_instance_valid(unit) and bool(unit.get("is_alive")):
 			recipients.append(unit)
 	if recipients.is_empty() and is_instance_valid(_selected_unit):
 		recipients.append(_selected_unit)
-	if recipients.is_empty():
+	if recipients.is_empty() or not _pathfinder_ready:
 		return
 
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
-	var primary := _selected_unit
+	var reserved_tiles: Array[Vector2i] = []
+	for other_unit in _units:
+		if not is_instance_valid(other_unit) or not bool(other_unit.get("is_alive")):
+			continue
+		var occupied: Vector2i = chunk_manager.call("world_to_tile", other_unit.global_position)
+		if occupied.x >= 0:
+			reserved_tiles.append(occupied)
+
+	var object_was_solid := _pathfinder.is_point_solid(object_tile)
+	if not object_was_solid:
+		_pathfinder.set_point_solid(object_tile, true)
+	var assigned_count := 0
 	for unit in recipients:
-		_selected_unit = unit
-		_issue_single_unit_object_order(object_tile)
-	_selected_unit = primary
+		var start_tile: Vector2i = chunk_manager.call("world_to_tile", unit.global_position)
+		if start_tile.x < 0:
+			continue
+		var slot_tile := _find_object_approach_slot(start_tile, object_tile, reserved_tiles)
+		if slot_tile.x < 0:
+			continue
+		var path: Array[Vector2i] = _get_path_allowing_blocked_start(start_tile, slot_tile)
+		if path.size() < 2:
+			continue
+			
+		var world_path := PackedVector2Array()
+		var multipliers := PackedFloat32Array()
+		for index in range(1, path.size()):
+			var tile := path[index]
+			world_path.append(chunk_manager.call("tile_to_world", tile))
+			multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
+		unit.call("set_move_path", world_path, multipliers)
+		reserved_tiles.append(slot_tile)
+		assigned_count += 1
+	if not object_was_solid:
+		_pathfinder.set_point_solid(object_tile, false)
+	_last_obstacle_target = object_tile
+	_update_obstacle_target_marker(object_tile, true)
+
+func _issue_move_order_to_object(object_tile: Vector2i) -> void:
+	_issue_group_object_order(object_tile)
+
+func _find_object_approach_slot(
+	start_tile: Vector2i,
+	object_tile: Vector2i,
+	reserved_tiles: Array[Vector2i]
+) -> Vector2i:
+	var candidates: Array[Vector2i] = [
+		object_tile + Vector2i(-1, 0),
+		object_tile + Vector2i(1, 0),
+		object_tile + Vector2i(0, -1),
+		object_tile + Vector2i(0, 1),
+		object_tile + Vector2i(-1, -1),
+		object_tile + Vector2i(1, -1),
+		object_tile + Vector2i(-1, 1),
+		object_tile + Vector2i(1, 1)
+	]
+	var best_tile := Vector2i(-1, -1)
+	var best_score := INF
+	var object_world: Vector2 = chunk_manager.call("tile_to_world", object_tile)
+	for candidate in candidates:
+		if not chunk_manager.call("is_tile_inside_map", candidate):
+			continue
+		if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
+			continue
+		var path := _get_path_allowing_blocked_start(start_tile, candidate)
+		if path.size() < 2:
+			continue
+		var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
+		var route_cost := float(path.size() - 1) * 1000.0
+		var proximity_cost := candidate_world.distance_to(object_world)
+		var score := route_cost + proximity_cost
+		if score < best_score:
+			best_score = score
+			best_tile = candidate
+	return best_tile
 
 func _issue_single_unit_object_order(object_tile: Vector2i) -> void:
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
