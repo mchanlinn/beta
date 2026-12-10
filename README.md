@@ -125,3 +125,11 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Health changes emit `health_changed`; reaching zero stops movement, hides the actor, and emits `died`.
 - Selected units show a compact health bar; damaged units keep the bar visible until healed.
 - This stage adds no attack commands, weapons, target acquisition, or combat AI. See `docs/P2_11_UNIT_HEALTH_DAMAGE_FOUNDATION.md`. Godot and Android runtime validation are required.
+
+
+## P2.12 — Unit Combat Stats Foundation
+
+- All unit definitions now include a data-driven combat profile: base damage, range in map tiles, cooldown in seconds, attack type, and armor.
+- Worker and Transport Boat are explicitly non-attacking; combat units receive initial placeholder values for future balance tuning.
+- UnitActor exposes combat-profile getters and `can_attack()`; no attack execution or automatic damage is added in this stage.
+- Details: `docs/P2_12_UNIT_COMBAT_STATS_FOUNDATION.md`. Godot and Android runtime validation are required.
