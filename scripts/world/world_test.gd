@@ -30,6 +30,7 @@ var _pathfinder := AStarGrid2D.new()
 var _pathfinder_ready := false
 var _last_obstacle_target := Vector2i(-1, -1)
 var _obstacle_target_marker: Node2D
+var _stop_button: Button
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
@@ -127,9 +128,52 @@ func _build_hud() -> void:
 	_performance_label.add_theme_font_size_override("font_size", 12)
 	content.add_child(_performance_label)
 
+	# Large touch target for immediately stopping the selected unit.
+	_stop_button = Button.new()
+	_stop_button.name = "StopUnitButton"
+	_stop_button.text = "STOP"
+	_stop_button.tooltip_text = "Stop the selected unit"
+	_stop_button.custom_minimum_size = Vector2(116, 52)
+	_stop_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_stop_button.offset_left = -128
+	_stop_button.offset_top = -68
+	_stop_button.offset_right = -12
+	_stop_button.offset_bottom = -12
+	_stop_button.focus_mode = Control.FOCUS_NONE
+	_stop_button.visible = false
+	_stop_button.add_theme_font_size_override("font_size", 18)
+	var stop_style := StyleBoxFlat.new()
+	stop_style.bg_color = Color("#7c3028")
+	stop_style.border_color = Color("#e0b65b")
+	stop_style.set_border_width_all(2)
+	stop_style.set_corner_radius_all(8)
+	stop_style.content_margin_left = 12
+	stop_style.content_margin_right = 12
+	stop_style.content_margin_top = 8
+	stop_style.content_margin_bottom = 8
+	_stop_button.add_theme_stylebox_override("normal", stop_style)
+	_stop_button.add_theme_color_override("font_color", Color("#fff0d2"))
+	_stop_button.pressed.connect(_stop_selected_unit)
+	layer.add_child(_stop_button)
+
 ## Use _input rather than _unhandled_input so Android touch gestures are
 ## received consistently even when the scene contains GUI controls.
 func _input(event: InputEvent) -> void:
+	# The HUD button is a UI control, never a world tap or camera gesture.
+	if is_instance_valid(_stop_button) and _stop_button.visible:
+		var pointer_position := Vector2.ZERO
+		var has_pointer_position := false
+		if event is InputEventMouseButton or event is InputEventScreenTouch:
+			pointer_position = event.position
+			has_pointer_position = true
+		if has_pointer_position and _stop_button.get_global_rect().has_point(pointer_position):
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+				_mouse_dragging = false
+			if event is InputEventScreenTouch and not event.pressed:
+				_touch_points.erase(event.index)
+				_touch_start_positions.erase(event.index)
+			return
+
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
@@ -279,6 +323,7 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			_selected_unit.call("set_selected", false)
 		_selected_unit = nearest_unit
 		_selected_unit.call("set_selected", true)
+		_update_stop_button_visibility()
 		return
 
 	if is_instance_valid(_selected_unit):
@@ -296,6 +341,19 @@ func _clear_unit_selection() -> void:
 	if is_instance_valid(_selected_unit):
 		_selected_unit.call("set_selected", false)
 	_selected_unit = null
+	_update_stop_button_visibility()
+
+func _update_stop_button_visibility() -> void:
+	if is_instance_valid(_stop_button):
+		_stop_button.visible = is_instance_valid(_selected_unit)
+
+func _stop_selected_unit() -> void:
+	if not is_instance_valid(_selected_unit):
+		_update_stop_button_visibility()
+		return
+	_selected_unit.call("stop_moving")
+	_last_obstacle_target = Vector2i(-1, -1)
+	_clear_obstacle_target_marker()
 
 func _build_pathfinder() -> void:
 	_pathfinder.region = Rect2i(0, 0, MAP_WIDTH, MAP_HEIGHT)
