@@ -16,6 +16,8 @@ var active_camera: Camera2D
 var active_chunks: Dictionary = {}
 var _wanted_chunks: Dictionary = {}
 var _visible_chunks: Dictionary = {}
+var _viewport_chunks: Dictionary = {}
+var _initial_view_built := false
 var _last_visible_chunks: Dictionary = {}
 var _pending_chunks: Array[Vector2i] = []
 var _pending_set: Dictionary = {}
@@ -41,6 +43,7 @@ func set_camera(camera: Camera2D) -> void:
 	active_camera = camera
 	_has_refresh_snapshot = false
 	_refresh_chunks()
+	_build_initial_viewport_chunks()
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(active_camera):
@@ -114,16 +117,18 @@ func _refresh_chunks() -> void:
 	)
 	var viewport_world_rect := Rect2(center - half_view, view_size)
 
-	# Keep the full wanted window visible, including its one-chunk preload ring.
-	# The inverse-projected viewport bounds can still miss edge pixels when the
-	# camera moves quickly or tall atlas sprites extend beyond their source tile.
-	# Showing the already-loaded preload ring trades a small amount of overdraw
-	# for continuous coverage at all four viewport corners.
+	# Keep a conservative viewport set separate from the full wanted window.
+	# The viewport set drives priority; the wanted set (including preload ring)
+	# remains drawable to provide edge coverage while the camera moves.
+	_viewport_chunks.clear()
+	for chunk_y in range(visible_min.y, visible_max.y + 1):
+		for chunk_x in range(visible_min.x, visible_max.x + 1):
+			_viewport_chunks[Vector2i(chunk_x, chunk_y)] = true
+
 	_visible_chunks.clear()
 	for chunk_y in range(wanted_min.y, wanted_max.y + 1):
 		for chunk_x in range(wanted_min.x, wanted_max.x + 1):
-			var key := Vector2i(chunk_x, chunk_y)
-			_visible_chunks[key] = true
+			_visible_chunks[Vector2i(chunk_x, chunk_y)] = true
 
 	if range_changed:
 		_last_min_chunk = visible_min
@@ -141,7 +146,7 @@ func _refresh_chunks() -> void:
 				_wanted_chunks[key] = true
 				if active_chunks.has(key):
 					continue
-				if _visible_chunks.has(key):
+				if _viewport_chunks.has(key):
 					visible_queue.append(key)
 				else:
 					preload_queue.append(key)
@@ -161,13 +166,13 @@ func _refresh_chunks() -> void:
 			_enqueue_chunk(key)
 		for key in preload_queue:
 			_enqueue_chunk(key)
-	elif _visible_chunks != _last_visible_chunks:
+	elif _viewport_chunks != _last_visible_chunks:
 		# The camera can move inside the same coarse chunk range. Promote chunks
 		# that have just entered the viewport instead of leaving them behind
 		# older preload work in the pending queue.
 		_reprioritize_pending_chunks(center)
 
-	_last_visible_chunks = _visible_chunks.duplicate()
+	_last_visible_chunks = _viewport_chunks.duplicate()
 
 	# Retain nearby preload chunks without drawing them; recycle distant chunks.
 	for key in active_chunks.keys():
@@ -185,6 +190,19 @@ func _refresh_chunks() -> void:
 
 ## Test a chunk's projected world-space bounds against the camera viewport.
 ## Extra vertical padding accounts for tall tree sprites extending above their tile.
+func _build_initial_viewport_chunks() -> void:
+	if _initial_view_built:
+		return
+	_initial_view_built = true
+	# Build only chunks intersecting the first viewport before the first frame
+	# is presented. Preload-ring chunks remain queued and use the frame budget.
+	for key in _viewport_chunks.keys():
+		var chunk_key: Vector2i = key
+		if active_chunks.has(chunk_key):
+			continue
+		_pending_set.erase(chunk_key)
+		_create_chunk(chunk_key)
+
 func _chunk_intersects_view(key: Vector2i, view_rect: Rect2) -> bool:
 	var start_x := key.x * chunk_size
 	var start_y := key.y * chunk_size
@@ -236,7 +254,7 @@ func _reprioritize_pending_chunks(camera_position: Vector2) -> void:
 		var key: Vector2i = _pending_chunks[index]
 		if not _wanted_chunks.has(key) or active_chunks.has(key):
 			continue
-		if _visible_chunks.has(key):
+		if _viewport_chunks.has(key):
 			visible_queue.append(key)
 		else:
 			preload_queue.append(key)
