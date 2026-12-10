@@ -1,14 +1,14 @@
 {
-  "worker": {"id":"worker","name":"Worker","role":"builder_gatherer","train_at":"royal_palace","cost_gold":50,"max_health":100,"consumed_on_completed_construction":true},
-  "swordsman": {"id":"swordsman","name":"Swordsman","role":"infantry","train_at":"barracks","cost_gold":80,"max_health":100},
-  "spearman": {"id":"spearman","name":"Spearman","role":"anti_cavalry_infantry","train_at":"barracks","cost_gold":70,"max_health":100},
-  "archer": {"id":"archer","name":"Archer","role":"ranged_infantry","train_at":"barracks","cost_gold":90,"max_health":100},
-  "shieldman": {"id":"shieldman","name":"Shieldman","role":"defensive_infantry","train_at":"barracks","cost_gold":90,"max_health":100},
-  "elephant_rider": {"id":"elephant_rider","name":"Elephant Rider","role":"heavy_special","train_at":"stable","cost_gold":250,"max_health":100},
-  "cavalry": {"id":"cavalry","name":"Cavalry","role":"mounted","train_at":"stable","cost_gold":140,"max_health":100},
-  "cannon": {"id":"cannon","name":"Cannon","role":"artillery","train_at":"artillery_foundry","cost_gold":220,"max_health":100},
-  "transport_boat": {"id":"transport_boat","name":"Transport Boat","role":"transport_naval","train_at":"shipyard","cost_gold":120,"max_health":100},
-  "cannon_ship": {"id":"cannon_ship","name":"Cannon Ship","role":"artillery_naval","train_at":"shipyard","cost_gold":260,"max_health":100},
-  "arrow_ship": {"id":"arrow_ship","name":"Arrow Ship","role":"ranged_naval","train_at":"shipyard","cost_gold":180,"max_health":100},
-  "fire_ship": {"id":"fire_ship","name":"Fire Ship","role":"special_naval","train_at":"shipyard","cost_gold":200,"max_health":100}
+  "worker": {"id":"worker","name":"Worker","role":"builder_gatherer","train_at":"royal_palace","cost_gold":50,"max_health":100,"attack_damage":0,"attack_range_tiles":0,"attack_cooldown":0,"attack_type":"none","armor":0,"consumed_on_completed_construction":true},
+  "swordsman": {"id":"swordsman","name":"Swordsman","role":"infantry","train_at":"barracks","cost_gold":80,"max_health":100,"attack_damage":18,"attack_range_tiles":1.25,"attack_cooldown":1.2,"attack_type":"melee","armor":2},
+  "spearman": {"id":"spearman","name":"Spearman","role":"anti_cavalry_infantry","train_at":"barracks","cost_gold":70,"max_health":100,"attack_damage":16,"attack_range_tiles":1.4,"attack_cooldown":1.25,"attack_type":"melee","armor":2},
+  "archer": {"id":"archer","name":"Archer","role":"ranged_infantry","train_at":"barracks","cost_gold":90,"max_health":100,"attack_damage":14,"attack_range_tiles":4.0,"attack_cooldown":1.6,"attack_type":"ranged","armor":0},
+  "shieldman": {"id":"shieldman","name":"Shieldman","role":"defensive_infantry","train_at":"barracks","cost_gold":90,"max_health":140,"attack_damage":10,"attack_range_tiles":1.0,"attack_cooldown":1.5,"attack_type":"melee","armor":6},
+  "elephant_rider": {"id":"elephant_rider","name":"Elephant Rider","role":"heavy_special","train_at":"stable","cost_gold":250,"max_health":240,"attack_damage":32,"attack_range_tiles":1.5,"attack_cooldown":1.8,"attack_type":"melee","armor":4},
+  "cavalry": {"id":"cavalry","name":"Cavalry","role":"mounted","train_at":"stable","cost_gold":140,"max_health":130,"attack_damage":22,"attack_range_tiles":1.35,"attack_cooldown":1.1,"attack_type":"melee","armor":2},
+  "cannon": {"id":"cannon","name":"Cannon","role":"artillery","train_at":"artillery_foundry","cost_gold":220,"max_health":110,"attack_damage":48,"attack_range_tiles":6.0,"attack_cooldown":3.5,"attack_type":"siege","armor":0},
+  "transport_boat": {"id":"transport_boat","name":"Transport Boat","role":"transport_naval","train_at":"shipyard","cost_gold":120,"max_health":150,"attack_damage":0,"attack_range_tiles":0,"attack_cooldown":0,"attack_type":"none","armor":1},
+  "cannon_ship": {"id":"cannon_ship","name":"Cannon Ship","role":"artillery_naval","train_at":"shipyard","cost_gold":260,"max_health":220,"attack_damage":52,"attack_range_tiles":6.5,"attack_cooldown":3.2,"attack_type":"siege","armor":3},
+  "arrow_ship": {"id":"arrow_ship","name":"Arrow Ship","role":"ranged_naval","train_at":"shipyard","cost_gold":180,"max_health":170,"attack_damage":20,"attack_range_tiles":4.5,"attack_cooldown":1.4,"attack_type":"ranged","armor":2},
+  "fire_ship": {"id":"fire_ship","name":"Fire Ship","role":"special_naval","train_at":"shipyard","cost_gold":200,"max_health":190,"attack_damage":36,"attack_range_tiles":1.2,"attack_cooldown":1.8,"attack_type":"fire","armor":2}
 }
