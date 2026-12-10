@@ -33,6 +33,7 @@ var _obstacle_target_marker: Node2D
 var _stop_button: Button
 var _combat_target: Node2D
 var _combat_cooldown_timer := 0.0
+var _combat_path_target_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
@@ -382,11 +383,11 @@ func _set_combat_target(target: Node2D) -> void:
 	if not bool(_selected_unit.call("can_attack")) or not bool(target.get("is_alive")):
 		return
 
-	# A new attack order must override any existing rally/move path immediately.
-	# Otherwise _process_combat waits for the old path to finish before chasing.
+	# A new attack order overrides any rally/move path immediately.
 	_selected_unit.call("stop_moving")
 	_combat_target = target
 	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
 	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target.global_position)
 	_update_obstacle_target_marker(target_tile, true)
 
@@ -399,12 +400,17 @@ func _set_combat_target(target: Node2D) -> void:
 func _process_combat(delta: float) -> void:
 	if not is_instance_valid(_combat_target):
 		_combat_target = null
+		_combat_path_target_tile = Vector2i(-1, -1)
 		return
 	if not is_instance_valid(_selected_unit) or not bool(_selected_unit.get("is_alive")):
 		_combat_target = null
+		_combat_path_target_tile = Vector2i(-1, -1)
 		return
 	if not bool(_combat_target.get("is_alive")) or not bool(_selected_unit.call("can_attack")):
+		if bool(_selected_unit.call("is_moving")):
+			_selected_unit.call("stop_moving")
 		_combat_target = null
+		_combat_path_target_tile = Vector2i(-1, -1)
 		_clear_obstacle_target_marker()
 		return
 
@@ -412,12 +418,24 @@ func _process_combat(delta: float) -> void:
 	var target_tile: Vector2i = chunk_manager.call("world_to_tile", _combat_target.global_position)
 	var tile_distance := maxi(absi(attacker_tile.x - target_tile.x), absi(attacker_tile.y - target_tile.y))
 	var attack_range := float(_selected_unit.call("get_attack_range_tiles"))
+	_update_obstacle_target_marker(target_tile, true)
+
 	if float(tile_distance) > attack_range:
 		_combat_cooldown_timer = 0.0
-		if not bool(_selected_unit.call("is_moving")):
+		# Repath when the enemy enters a different tile, even if the attacker
+		# is still following an older pursuit route.
+		if target_tile != _combat_path_target_tile:
+			_selected_unit.call("stop_moving")
+			_issue_combat_chase(target_tile, attack_range)
+		elif not bool(_selected_unit.call("is_moving")):
 			_issue_combat_chase(target_tile, attack_range)
 		return
 
+	# Reaching attack range cancels any leftover approach route so the unit
+	# stops to fight instead of walking through or past the target.
+	if bool(_selected_unit.call("is_moving")):
+		_selected_unit.call("stop_moving")
+	_combat_path_target_tile = target_tile
 	_combat_cooldown_timer -= delta
 	if _combat_cooldown_timer > 0.0:
 		return
@@ -430,6 +448,7 @@ func _process_combat(delta: float) -> void:
 func _issue_combat_chase(target_tile: Vector2i, attack_range: float) -> void:
 	if not is_instance_valid(_selected_unit) or not _pathfinder_ready:
 		return
+	_combat_path_target_tile = target_tile
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
 	if start_tile.x < 0:
 		return
@@ -464,6 +483,7 @@ func _issue_combat_chase(target_tile: Vector2i, attack_range: float) -> void:
 func _clear_unit_selection() -> void:
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
 	if is_instance_valid(_selected_unit):
 		_selected_unit.call("set_selected", false)
 	_selected_unit = null
@@ -480,6 +500,7 @@ func _stop_selected_unit() -> void:
 	_selected_unit.call("stop_moving")
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
 	_last_obstacle_target = Vector2i(-1, -1)
 	_clear_obstacle_target_marker()
 
@@ -498,6 +519,7 @@ func _build_pathfinder() -> void:
 func _issue_move_order(target_world: Vector2) -> void:
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
 		return
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
@@ -541,6 +563,7 @@ func _issue_move_order(target_world: Vector2) -> void:
 func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
 		return
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
