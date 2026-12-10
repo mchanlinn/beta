@@ -110,7 +110,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.7 • MOVE TO ADJACENT TILE\nTap blocked terrain: move to nearest reachable edge"
+	info.text = "P2.8 • ENVIRONMENT OBJECT TAP\nTap trees / rocks: select object or move beside it"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -262,6 +262,18 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 		_selected_unit.call("set_selected", true)
 		return
 
+	# Test rendered sprite bounds before falling back to terrain-tile picking.
+	# This lets tall trees and small rocks be tapped on the visible artwork.
+	var object_hit: Dictionary = chunk_manager.call("get_environment_object_at_world", world_position)
+	if not object_hit.is_empty():
+		var object_tile: Vector2i = object_hit["tile"]
+		if is_instance_valid(_selected_unit):
+			_issue_move_order_to_object(object_tile)
+		else:
+			_last_obstacle_target = object_tile
+			_update_obstacle_target_marker(object_tile)
+		return
+
 	if is_instance_valid(_selected_unit):
 		_issue_move_order(world_position)
 	else:
@@ -314,6 +326,41 @@ func _issue_move_order(target_world: Vector2) -> void:
 		_last_obstacle_target = Vector2i(-1, -1)
 		_clear_obstacle_target_marker()
 
+	if tile_path.size() < 2:
+		return
+
+	var world_path := PackedVector2Array()
+	var multipliers := PackedFloat32Array()
+	for index in range(1, tile_path.size()):
+		var tile := Vector2i(roundi(tile_path[index].x), roundi(tile_path[index].y))
+		world_path.append(chunk_manager.call("tile_to_world", tile))
+		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
+	_selected_unit.call("set_move_path", world_path, multipliers)
+
+## Treat a tapped tree/rock sprite as occupied even when its terrain tile
+## (for example forest) is normally walkable. Route to a reachable neighbor.
+func _issue_move_order_to_object(object_tile: Vector2i) -> void:
+	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
+		return
+	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
+	if start_tile.x < 0 or not chunk_manager.call("is_tile_inside_map", object_tile):
+		return
+
+	var object_was_solid := _pathfinder.is_point_solid(object_tile)
+	if not object_was_solid:
+		_pathfinder.set_point_solid(object_tile, true)
+	var destination := _find_adjacent_walkable_destination(start_tile, object_tile)
+	if not object_was_solid:
+		_pathfinder.set_point_solid(object_tile, false)
+
+	if destination.x < 0:
+		_last_obstacle_target = object_tile
+		_update_obstacle_target_marker(object_tile)
+		return
+
+	_last_obstacle_target = object_tile
+	_update_obstacle_target_marker(object_tile)
+	var tile_path := _get_path_allowing_blocked_start(start_tile, destination)
 	if tile_path.size() < 2:
 		return
 
