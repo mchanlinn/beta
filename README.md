@@ -54,3 +54,6 @@ Terrain hex colors are parsed once per chunk and reused for tile color variation
 
 ### P1.22.6 expanded preload ring
 The chunk preload ring is increased from one to two chunks around the viewport to provide more ready terrain during fast panning. The 7 ms scheduling budget, two-chunk-per-frame cap, and 30 FPS target remain unchanged. See [P1.22.6 notes](docs/P1_22_6_EXPANDED_PRELOAD_RING.md). Android validation is required.
+
+### P2.1 unit actor foundation
+Added a reusable UnitActor scene/script that reads existing unit definitions from DataRegistry, stores civilization identity and world position, exposes selection/alive state, and draws a temporary low-cost placeholder marker. Unit spawning, touch selection, movement, and combat are not included yet. See [P2.1 notes](docs/P2_1_UNIT_ACTOR_FOUNDATION.md). Godot and Android validation are still required.
