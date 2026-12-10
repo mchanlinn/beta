@@ -24,8 +24,16 @@ var _touch_points: Dictionary = {}
 var _pinch_distance := 0.0
 var _units: Array[Node2D] = []
 var _selected_unit: Node2D
+var _selected_units: Array[Node2D] = []
+var _last_tap_msec := 0
+var _last_tap_position := Vector2.ZERO
+var _mouse_press_msec := 0
+var _selection_box_start := Vector2.ZERO
+var _selection_box_active := false
+var _selection_box: Panel
 var _mouse_press_position := Vector2.ZERO
 var _touch_start_positions: Dictionary = {}
+var _touch_press_times: Dictionary = {}
 var _pathfinder := AStarGrid2D.new()
 var _pathfinder_ready := false
 var _last_obstacle_target := Vector2i(-1, -1)
@@ -163,6 +171,17 @@ func _build_hud() -> void:
 	_stop_button.pressed.connect(_stop_selected_unit)
 	layer.add_child(_stop_button)
 
+	_selection_box = Panel.new()
+	_selection_box.name = "SelectionBox"
+	_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selection_box.visible = false
+	var selection_style := StyleBoxFlat.new()
+	selection_style.bg_color = Color(0.35, 0.85, 0.55, 0.12)
+	selection_style.border_color = Color("#8fe3a2")
+	selection_style.set_border_width_all(2)
+	_selection_box.add_theme_stylebox_override("panel", selection_style)
+	layer.add_child(_selection_box)
+
 ## Use _input rather than _unhandled_input so Android touch gestures are
 ## received consistently even when the scene contains GUI controls.
 func _input(event: InputEvent) -> void:
@@ -188,18 +207,28 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_mouse_press_position = event.position
+				_mouse_press_msec = Time.get_ticks_msec()
 				_mouse_dragging = true
 			else:
 				_mouse_dragging = false
-				if event.position.distance_to(_mouse_press_position) <= TAP_SCREEN_THRESHOLD:
-					_select_unit_at_screen_position(event.position)
+				if _selection_box_active:
+					_finish_selection_box(event.position)
+				elif event.position.distance_to(_mouse_press_position) <= TAP_SCREEN_THRESHOLD:
+					_select_unit_at_screen_position(event.position, event.double_click)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_change_zoom(ZOOM_STEP)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_change_zoom(-ZOOM_STEP)
 	elif event is InputEventMouseMotion and _mouse_dragging:
-		camera.position -= event.relative / camera.zoom
-		_clamp_camera()
+		var moved_enough := event.position.distance_to(_mouse_press_position) > TAP_SCREEN_THRESHOLD
+		var held_long_enough := Time.get_ticks_msec() - _mouse_press_msec >= 350
+		if _selection_box_active or (moved_enough and held_long_enough):
+			if not _selection_box_active:
+				_begin_selection_box(_mouse_press_position)
+			_update_selection_box(event.position)
+		elif moved_enough:
+			camera.position -= event.relative / camera.zoom
+			_clamp_camera()
 	elif event is InputEventScreenTouch:
 		_handle_screen_touch(event)
 	elif event is InputEventScreenDrag:
@@ -211,14 +240,23 @@ func _handle_screen_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
 		_touch_points[event.index] = event.position
 		_touch_start_positions[event.index] = event.position
+		_touch_press_times[event.index] = Time.get_ticks_msec()
 		if _touch_points.size() >= 2:
 			_pinch_distance = _get_pinch_distance()
 	else:
 		var start_position: Vector2 = _touch_start_positions.get(event.index, event.position)
 		_touch_points.erase(event.index)
 		_touch_start_positions.erase(event.index)
-		if _touch_points.is_empty() and event.position.distance_to(start_position) <= TAP_SCREEN_THRESHOLD:
-			_select_unit_at_screen_position(event.position)
+		_touch_press_times.erase(event.index)
+		if _touch_points.is_empty():
+			if _selection_box_active:
+				_finish_selection_box(event.position)
+			elif event.position.distance_to(start_position) <= TAP_SCREEN_THRESHOLD:
+				var now := Time.get_ticks_msec()
+				var is_double_tap := now - _last_tap_msec <= 360 and event.position.distance_to(_last_tap_position) <= 42.0
+				_select_unit_at_screen_position(event.position, is_double_tap)
+				_last_tap_msec = now
+				_last_tap_position = event.position
 		if _touch_points.size() >= 2:
 			_pinch_distance = _get_pinch_distance()
 		else:
@@ -236,8 +274,17 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 			_set_zoom(camera.zoom.x * (next_distance / _pinch_distance))
 		_pinch_distance = next_distance
 	else:
-		camera.position -= event.relative / camera.zoom
-		_clamp_camera()
+		var start_position: Vector2 = _touch_start_positions.get(event.index, event.position)
+		var press_msec := int(_touch_press_times.get(event.index, Time.get_ticks_msec()))
+		var moved_enough := event.position.distance_to(start_position) > TAP_SCREEN_THRESHOLD
+		var held_long_enough := Time.get_ticks_msec() - press_msec >= 350
+		if _selection_box_active or (moved_enough and held_long_enough):
+			if not _selection_box_active:
+				_begin_selection_box(start_position)
+			_update_selection_box(event.position)
+		elif moved_enough:
+			camera.position -= event.relative / camera.zoom
+			_clamp_camera()
 
 func _get_pinch_distance() -> float:
 	if _touch_points.size() < 2:
@@ -318,7 +365,7 @@ func _spawn_test_combat_unit() -> void:
 	add_child(swordsman)
 	_units.append(swordsman)
 
-func _select_unit_at_screen_position(screen_position: Vector2) -> void:
+func _select_unit_at_screen_position(screen_position: Vector2, is_double_tap := false) -> void:
 	# InputEventScreenTouch.position is in viewport coordinates. The viewport
 	# canvas transform includes the active Camera2D, so invert it to get world
 	# coordinates reliably on both Android touch and desktop mouse input.
@@ -357,17 +404,21 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			if selected_civ != target_civ and bool(_selected_unit.call("can_attack")):
 				_set_combat_target(nearest_unit)
 				return
+		if is_double_tap:
+			_select_all_matching_units(nearest_unit)
+		else:
+			_set_selected_units([nearest_unit])
 		_combat_target = null
 		_combat_cooldown_timer = 0.0
-		if is_instance_valid(_selected_unit):
-			_selected_unit.call("set_selected", false)
-		_selected_unit = nearest_unit
-		_selected_unit.call("set_selected", true)
+		_combat_path_target_tile = Vector2i(-1, -1)
 		_update_stop_button_visibility()
 		return
 
 	if is_instance_valid(_selected_unit):
-		_issue_move_order(world_position)
+		if _selected_units.size() > 1:
+			_issue_group_move_order(world_position)
+		else:
+			_issue_move_order(world_position)
 	else:
 		var tapped_tile: Vector2i = chunk_manager.call("world_to_tile", world_position)
 		if tapped_tile.x >= 0 and _pathfinder_ready and _pathfinder.is_point_solid(tapped_tile):
@@ -484,10 +535,99 @@ func _clear_unit_selection() -> void:
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
-	if is_instance_valid(_selected_unit):
-		_selected_unit.call("set_selected", false)
-	_selected_unit = null
+	_set_selected_units([])
 	_update_stop_button_visibility()
+
+func _set_selected_units(units: Array) -> void:
+	for old_unit in _selected_units:
+		if is_instance_valid(old_unit):
+			old_unit.call("set_selected", false)
+	_selected_units.clear()
+	var chosen_civ := ""
+	for unit in units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		var unit_civ := str(unit.call("get_civilization_id"))
+		if chosen_civ.is_empty():
+			chosen_civ = unit_civ
+		if unit_civ != chosen_civ or _selected_units.has(unit):
+			continue
+		_selected_units.append(unit)
+		unit.call("set_selected", true)
+	_selected_unit = _selected_units[0] if not _selected_units.is_empty() else null
+	_update_stop_button_visibility()
+
+func _select_all_matching_units(reference_unit: Node2D) -> void:
+	var selected: Array = []
+	var viewport_rect := get_viewport_rect()
+	for unit in _units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		if str(unit.call("get_civilization_id")) != str(reference_unit.call("get_civilization_id")):
+			continue
+		if str(unit.call("get_unit_id")) != str(reference_unit.call("get_unit_id")):
+			continue
+		var unit_screen := get_viewport().get_canvas_transform() * unit.global_position
+		if viewport_rect.has_point(unit_screen):
+			selected.append(unit)
+	_set_selected_units(selected)
+
+func _begin_selection_box(screen_position: Vector2) -> void:
+	_selection_box_active = true
+	_selection_box_start = screen_position
+	_selection_box.position = screen_position
+	_selection_box.size = Vector2.ZERO
+	_selection_box.show()
+
+func _update_selection_box(screen_position: Vector2) -> void:
+	if not is_instance_valid(_selection_box):
+		return
+	var left := minf(_selection_box_start.x, screen_position.x)
+	var top := minf(_selection_box_start.y, screen_position.y)
+	var right := maxf(_selection_box_start.x, screen_position.x)
+	var bottom := maxf(_selection_box_start.y, screen_position.y)
+	_selection_box.position = Vector2(left, top)
+	_selection_box.size = Vector2(right - left, bottom - top)
+
+func _finish_selection_box(screen_position: Vector2) -> void:
+	_update_selection_box(screen_position)
+	var screen_rect := Rect2(_selection_box.position, _selection_box.size)
+	var canvas_inverse := get_viewport().get_canvas_transform().affine_inverse()
+	var world_a := canvas_inverse * screen_rect.position
+	var world_b := canvas_inverse * (screen_rect.position + screen_rect.size)
+	var world_rect := Rect2(world_a, world_b - world_a).abs()
+	var selected: Array = []
+	var reference_civ := str(_selected_unit.call("get_civilization_id")) if is_instance_valid(_selected_unit) else ""
+	for unit in _units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		var unit_civ := str(unit.call("get_civilization_id"))
+		if reference_civ.is_empty():
+			reference_civ = unit_civ
+		if unit_civ == reference_civ and world_rect.has_point(unit.global_position):
+			selected.append(unit)
+	if not selected.is_empty():
+		_combat_target = null
+		_combat_cooldown_timer = 0.0
+		_combat_path_target_tile = Vector2i(-1, -1)
+		_set_selected_units(selected)
+	_selection_box_active = false
+	_selection_box.hide()
+
+func _issue_group_move_order(target_world: Vector2) -> void:
+	if _selected_units.size() < 2:
+		_issue_move_order(target_world)
+		return
+	var primary := _selected_unit
+	_combat_target = null
+	_combat_cooldown_timer = 0.0
+	_combat_path_target_tile = Vector2i(-1, -1)
+	for unit in _selected_units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		_selected_unit = unit
+		_issue_move_order(target_world)
+	_selected_unit = primary
 
 func _update_stop_button_visibility() -> void:
 	if is_instance_valid(_stop_button):
@@ -497,7 +637,9 @@ func _stop_selected_unit() -> void:
 	if not is_instance_valid(_selected_unit):
 		_update_stop_button_visibility()
 		return
-	_selected_unit.call("stop_moving")
+	for unit in _selected_units:
+		if is_instance_valid(unit):
+			unit.call("stop_moving")
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
