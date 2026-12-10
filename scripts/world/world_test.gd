@@ -347,12 +347,15 @@ func _clamp_camera() -> void:
 
  
 func _spawn_test_worker() -> void:
-	var tile := Vector2i(MAP_WIDTH / 2 - 3, MAP_HEIGHT / 2)
+	_spawn_test_worker_at(Vector2i(MAP_WIDTH / 2 - 3, MAP_HEIGHT / 2), "TestWorker")
+	_spawn_test_worker_at(Vector2i(MAP_WIDTH / 2 - 5, MAP_HEIGHT / 2 + 2), "TestWorker2")
+
+func _spawn_test_worker_at(tile: Vector2i, actor_name: String) -> void:
 	var worker: Node2D = UNIT_ACTOR_SCENE.instantiate()
 	if not worker.call("configure", "worker", "myanmar", chunk_manager.call("tile_to_world", tile)):
 		worker.queue_free()
 		return
-	worker.name = "TestWorker"
+	worker.name = actor_name
 	add_child(worker)
 	_units.append(worker)
 
@@ -893,6 +896,8 @@ func _find_object_approach_slot(
 	var best_score := INF
 	var object_world: Vector2 = chunk_manager.call("tile_to_world", object_tile)
 	for radius in range(1, 4):
+		best_tile = Vector2i(-1, -1)
+		best_score = INF
 		for y in range(-radius, radius + 1):
 			for x in range(-radius, radius + 1):
 				if maxi(absi(x), absi(y)) != radius:
@@ -906,10 +911,14 @@ func _find_object_approach_slot(
 				if path.size() < 2:
 					continue
 				var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
-				var score := float(path.size() - 1) * 1000.0 + float(radius) * 100.0 + candidate_world.distance_to(object_world)
+				var score := float(path.size() - 1) * 1000.0 + candidate_world.distance_to(object_world)
 				if score < best_score:
 					best_score = score
 					best_tile = candidate
+		# Stop at the first reachable ring. Wider searches are only needed
+		# when rocks, units, or terrain block every closer approach tile.
+		if best_tile.x >= 0:
+			return best_tile
 	return best_tile
 
 func _issue_single_unit_object_order(object_tile: Vector2i) -> void:
