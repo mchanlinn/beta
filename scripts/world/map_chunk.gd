@@ -29,6 +29,7 @@ var _cache_width := 0
 var _cached_terrain := PackedByteArray()
 var _cached_elevation := PackedInt32Array()
 var _terrain_definitions: Dictionary = {}
+var _terrain_colors: Dictionary = {}
 
 func configure(
 	new_chunk_x: int,
@@ -157,6 +158,10 @@ func _cache_chunk_terrain(start_x: int, start_y: int, end_x: int, end_y: int) ->
 	_cached_terrain.resize(cache_size)
 	_cached_elevation.resize(cache_size)
 	_terrain_definitions = TerrainData.get_terrain_definitions()
+	_terrain_colors.clear()
+	for terrain_id in _terrain_definitions.keys():
+		var definition: Dictionary = _terrain_definitions[terrain_id]
+		_terrain_colors[terrain_id] = Color(str(definition.get("color", "#526b3d")))
 	for y in range(_cache_min_y, end_y + 1):
 		for x in range(_cache_min_x, end_x + 1):
 			var index := _cache_index(x, y)
@@ -193,8 +198,8 @@ func _get_local_tile_center(tile_x: int, tile_y: int) -> Vector2:
 	)
 
 func _get_tile_display_color(tile_x: int, tile_y: int, terrain_id: String) -> Color:
-	var definition: Dictionary = _terrain_definitions.get(terrain_id, {})
-	var base_color := Color(str(definition.get("color", "#526b3d")))
+	# Parse each terrain's hex color once per chunk, not once per tile.
+	var base_color: Color = _terrain_colors.get(terrain_id, Color("#526b3d"))
 	var variation_step := posmod(
 		tile_x * 17 + tile_y * 31 + posmod(tile_x * tile_y, 13),
 		7
