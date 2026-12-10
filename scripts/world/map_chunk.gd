@@ -478,7 +478,9 @@ func _build_environment_prop(
 	_sprite_draws.append({
 		"source": source,
 		"position": center + Vector2(0, vertical_offset),
-		"size": sprite_size
+		"size": sprite_size,
+		"tile": Vector2i(tile_x, tile_y),
+		"asset_id": asset_id
 	})
 
 func _pick_environment_asset(group: String, roll: int) -> String:
@@ -657,6 +659,24 @@ func _create_mesh(
 		Mesh.ARRAY_FLAG_USE_2D_VERTICES
 	)
 	return mesh
+
+## Return the front-most environment sprite under a chunk-local point.
+## The sprite rectangle matches the same destination rectangle used by _draw().
+func hit_test_environment_object(local_position: Vector2) -> Dictionary:
+	for index in range(_sprite_draws.size() - 1, -1, -1):
+		var sprite_data: Dictionary = _sprite_draws[index]
+		var sprite_position: Vector2 = sprite_data["position"]
+		var sprite_size: Vector2 = sprite_data["size"]
+		var destination := Rect2(
+			sprite_position - Vector2(sprite_size.x * 0.5, sprite_size.y),
+			sprite_size
+		)
+		if destination.has_point(local_position):
+			return {
+				"tile": sprite_data["tile"],
+				"object_id": str(sprite_data["asset_id"])
+			}
+	return {}
 
 func _draw() -> void:
 	if _cliff_mesh != null and _cliff_mesh.get_surface_count() > 0:
