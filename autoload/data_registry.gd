@@ -9,7 +9,8 @@ const DATA_FILES := {
 	"civilizations": "res://data/civilizations.json",
 	"units": "res://data/units.json",
 	"buildings": "res://data/buildings.json",
-	"terrain": "res://data/terrain_types.json"
+	"terrain": "res://data/terrain_types.json",
+	"environment_assets": "res://data/environment_assets.json"
 }
 
 var definitions: Dictionary = {}
