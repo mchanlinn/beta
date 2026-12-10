@@ -10,13 +10,18 @@
 
 ## Controls
 1. Start Single Player.
-2. Tap the Myanmar Worker.
+2. Tap the Myanmar Swordsman.
 3. Tap the red Roman Swordsman.
 4. Keep both units in attack range and observe the enemy health bar decrease.
 5. Select another location or unit to cancel the current attack target.
 
+## P2.14 pursuit update
+- If the enemy moves into a different map tile while being chased, the attacker cancels the outdated route and recalculates its approach path.
+- If the attacker enters attack range while still moving, it cancels the remaining movement route and stops to fight.
+- If the target dies or the combat order becomes invalid, the active pursuit route is stopped.
+
 ## Not included
-- Advanced pursuit, target reacquisition, and obstacle-aware combat tactics beyond the basic path to a reachable attack-range tile.
+- Group combat orders, target prioritization, projectile visuals, attack animations, combat sound, and advanced obstacle-aware tactics.
 - Projectile, melee, hit, death or attack animations.
 - Audio, combat effects, buildings as targets, naval combat, and full team/faction diplomacy.
 - Final combat balance.
