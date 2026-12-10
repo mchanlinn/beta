@@ -1,15 +1,16 @@
-# P1.22.4 — Frame-Budgeted Chunk Throughput
+# P1.22.4 — Frame-Budget Tuning Reverted
 
-## Problem
-The streaming telemetry showed a recent chunk configure/attach duration of 11.73 ms while the manager's inter-chunk scheduling budget was 7 ms. Because the manager checks the budget before starting a second chunk, a typical first chunk could consume the entire budget and limit streaming to one chunk per frame during a pan.
+## Test result
+The 18 ms chunk scheduling budget caused mobile performance to drop to approximately 22 FPS during the user's test. The throughput increase was not acceptable.
 
-## Change
-- Increase the scheduling budget from 7 ms to 18 ms.
-- Keep the hard cap at two chunk builds per frame.
-- Keep visible-viewport chunks ahead of preload-only chunks.
-- Keep the 30 FPS target unchanged.
+## Current setting
+- Scheduling budget restored to 7 ms.
+- Maximum chunk builds per frame remains 2.
+- Preload ring remains 1.
+- The 30 FPS target remains unchanged.
 
-The budget is checked between chunk builds. A single chunk can exceed the budget, and two builds can exceed 18 ms in total; the two-chunk hard cap prevents an unbounded loop. This is a throughput trade-off and may increase frame time on slower devices.
+## Next investigation
+Do not raise the frame budget again without profiling. Optimize the cost of an individual chunk build and reduce synchronous work per frame, then test on the Android device.
 
 ## Validation
-This is a source-level tuning change. Godot editor import, runtime testing, and Android profiling have not been performed here. Test fast panning while watching FPS, Pending, Build ms, and Last chunk ms. If FPS drops below 30 or input feels less responsive, revert this budget to 7 ms and optimize chunk generation itself.
+The 7 ms source setting has been restored and committed. Godot editor import and Android retest are still required.
