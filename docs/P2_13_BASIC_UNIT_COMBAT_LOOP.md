@@ -1,9 +1,10 @@
 # P2.13 — Basic Unit Combat Loop
 
 ## Included
-- Temporary Roman Swordsman test target spawned five tile-coordinates from the Myanmar Worker.
-- Tap-select the Worker, then tap the opposing red Swordsman to assign an attack target.
-- The selected unit checks tile-based attack range and applies damage on its configured cooldown.
+- The Myanmar Worker remains available for movement testing.
+- A separate Myanmar Swordsman is spawned as the player combat test unit; a Roman Swordsman is the opposing target.
+- Tap-select the Myanmar Swordsman, then tap the red Roman Swordsman to assign an attack target even when it is outside attack range.
+- The Myanmar Swordsman automatically paths to a reachable tile inside attack range, then applies damage on its configured cooldown.
 - Applied damage is calculated as max(attacker damage - target armor, 1).
 - Existing health bars show target damage; dead targets are hidden by UnitActor.
 
@@ -15,7 +16,7 @@
 5. Select another location or unit to cancel the current attack target.
 
 ## Not included
-- Chase / pursuit movement when the target is out of range.
+- Advanced pursuit, target reacquisition, and obstacle-aware combat tactics beyond the basic path to a reachable attack-range tile.
 - Projectile, melee, hit, death or attack animations.
 - Audio, combat effects, buildings as targets, naval combat, and full team/faction diplomacy.
 - Final combat balance.
