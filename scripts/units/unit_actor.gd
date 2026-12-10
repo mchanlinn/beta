@@ -254,12 +254,13 @@ func _draw() -> void:
 
 	var facing_angle := _facing_direction.angle() + PI * 0.5
 	draw_set_transform(Vector2(0.0, bob), facing_angle, Vector2.ONE)
+	var body_color := UNIT_BODY_COLOR if civilization_id == "myanmar" else Color("#b86b5d")
 	draw_colored_polygon(
 		PackedVector2Array([
 			Vector2(0, -20), Vector2(8, -7), Vector2(6, 5),
 			Vector2(0, 9), Vector2(-6, 5), Vector2(-8, -7)
 		]),
-		UNIT_BODY_COLOR
+		body_color
 	)
 	draw_polyline(
 		PackedVector2Array([
