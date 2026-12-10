@@ -22,9 +22,11 @@ var _height_noise := FastNoiseLite.new()
 var _terrain_definitions: Dictionary = {}
 var _overrides: Dictionary = {}
 var _scenario_types := PackedByteArray()
+var _mountain_blocking_rolls := PackedByteArray()
 
 func _ready() -> void:
 	_terrain_definitions = DataRegistry.get_all("terrain")
+	_build_mountain_obstacle_rolls()
 
 func initialize_map(width: int, height: int, seed_value: int) -> void:
 	map_width = maxi(1, width)
@@ -211,19 +213,24 @@ func is_tile_walkable(tile_x: int, tile_y: int) -> bool:
 	var definition: Dictionary = _terrain_definitions.get(terrain_id, {})
 	return bool(definition.get("walkable", false))
 
-func _is_rock_obstacle_tile(tile_x: int, tile_y: int) -> bool:
-	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
-	var roll := stable_hash % 100
+func _build_mountain_obstacle_rolls() -> void:
+	_mountain_blocking_rolls.resize(100)
+	_mountain_blocking_rolls.fill(0)
 	var entries: Array = DataRegistry.get_all("environment_assets").get("mountain", [])
 	var cursor := 0
 	for entry in entries:
 		if not entry is Dictionary:
 			continue
-		cursor += int(entry.get("weight", 0))
-		if roll < cursor:
-			var asset_id := str(entry.get("id", ""))
-			return asset_id == "rock" or asset_id == "boulder_cluster"
-	return false
+		var weight := maxi(0, int(entry.get("weight", 0)))
+		var asset_id := str(entry.get("id", ""))
+		if asset_id == "rock" or asset_id == "boulder_cluster":
+			for roll in range(cursor, mini(cursor + weight, 100)):
+				_mountain_blocking_rolls[roll] = 1
+		cursor += weight
+
+func _is_rock_obstacle_tile(tile_x: int, tile_y: int) -> bool:
+	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
+	return _mountain_blocking_rolls[stable_hash % 100] == 1
 
 func get_movement_multiplier(tile_x: int, tile_y: int) -> float:
 	var definition: Dictionary = _terrain_definitions.get(get_tile_type(tile_x, tile_y), {})
