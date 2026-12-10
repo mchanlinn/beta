@@ -3,13 +3,22 @@ extends Node2D
 
 const TILE_HALF_WIDTH := 32.0
 const TILE_HALF_HEIGHT := 16.0
-const MARKER_COLOR := Color("#f3c65e")
+const OBSTACLE_COLOR := Color("#f3c65e")
+const MOVE_COLOR := Color("#83d68b")
+
+var is_obstacle_target := true
+
+func set_obstacle_target(value: bool) -> void:
+	is_obstacle_target = value
+	queue_redraw()
 
 func _ready() -> void:
 	z_index = 20
 	queue_redraw()
 
 func _draw() -> void:
+	var marker_color := OBSTACLE_COLOR if is_obstacle_target else MOVE_COLOR
+	var fill_color := Color(0.95, 0.72, 0.24, 0.16) if is_obstacle_target else Color(0.42, 0.82, 0.48, 0.14)
 	var diamond := PackedVector2Array([
 		Vector2(0, -TILE_HALF_HEIGHT),
 		Vector2(TILE_HALF_WIDTH, 0),
@@ -24,6 +33,6 @@ func _draw() -> void:
 			Vector2(0, TILE_HALF_HEIGHT),
 			Vector2(-TILE_HALF_WIDTH, 0)
 		]),
-		Color(0.95, 0.72, 0.24, 0.16)
+		fill_color
 	)
-	draw_polyline(diamond, MARKER_COLOR, 2.0, true)
+	draw_polyline(diamond, marker_color, 2.0, true)
