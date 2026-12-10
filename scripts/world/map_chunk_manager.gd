@@ -114,13 +114,18 @@ func _refresh_chunks() -> void:
 	)
 	var viewport_world_rect := Rect2(center - half_view, view_size)
 
-	# Re-evaluate exact chunk/view intersection while the camera moves inside
-	# the same coarse tile range. This prevents stale visibility at the edges.
+	# Use the inverse-projected viewport tile bounds as a conservative visible
+	# chunk rectangle. Exact world-AABB intersection can under-estimate the
+	# isometric diamond at fast camera movement and hide corner chunks.
+	# Rendering a few extra edge chunks is safer than exposing black gaps.
 	_visible_chunks.clear()
 	for chunk_y in range(wanted_min.y, wanted_max.y + 1):
 		for chunk_x in range(wanted_min.x, wanted_max.x + 1):
 			var key := Vector2i(chunk_x, chunk_y)
-			if _chunk_intersects_view(key, viewport_world_rect):
+			if (
+				chunk_x >= visible_min.x and chunk_x <= visible_max.x
+				and chunk_y >= visible_min.y and chunk_y <= visible_max.y
+			):
 				_visible_chunks[key] = true
 
 	if range_changed:
