@@ -28,6 +28,8 @@ var _mouse_press_position := Vector2.ZERO
 var _touch_start_positions: Dictionary = {}
 var _pathfinder := AStarGrid2D.new()
 var _pathfinder_ready := false
+var _last_obstacle_target := Vector2i(-1, -1)
+var _obstacle_target_marker: Node2D
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
@@ -108,7 +110,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.6 • DYNAMIC TERRAIN PATHING\nTerrain changes update routes immediately"
+	info.text = "P2.7 • MOVE TO ADJACENT TILE\nTap blocked terrain: move to nearest reachable edge"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -282,16 +284,23 @@ func _issue_move_order(target_world: Vector2) -> void:
 	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target_world)
 	if start_tile.x < 0 or target_tile.x < 0:
 		return
-	if _pathfinder.is_point_solid(target_tile):
-		return
 
-	# If terrain changed underneath the unit, allow it to path out of that tile.
-	var start_was_solid := _pathfinder.is_point_solid(start_tile)
-	if start_was_solid:
-		_pathfinder.set_point_solid(start_tile, false)
-	var tile_path := _pathfinder.get_id_path(start_tile, target_tile)
-	if start_was_solid:
-		_pathfinder.set_point_solid(start_tile, true)
+	# A tap on a blocked tile is treated as an object interaction target.
+	# The unit is routed to the closest reachable walkable tile beside it.
+	var destination_tile := target_tile
+	var tile_path := PackedVector2Array()
+	if _pathfinder.is_point_solid(target_tile):
+		destination_tile = _find_adjacent_walkable_destination(start_tile, target_tile)
+		if destination_tile.x < 0:
+			return
+		tile_path = _get_path_allowing_blocked_start(start_tile, destination_tile)
+		_last_obstacle_target = target_tile
+		_update_obstacle_target_marker(target_tile)
+	else:
+		tile_path = _get_path_allowing_blocked_start(start_tile, destination_tile)
+		_last_obstacle_target = Vector2i(-1, -1)
+		_clear_obstacle_target_marker()
+
 	if tile_path.size() < 2:
 		return
 
@@ -302,6 +311,52 @@ func _issue_move_order(target_world: Vector2) -> void:
 		world_path.append(chunk_manager.call("tile_to_world", tile))
 		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 	_selected_unit.call("set_move_path", world_path, multipliers)
+
+func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vector2i) -> Vector2i:
+	var candidates: Array[Vector2i] = [
+		blocked_tile + Vector2i(-1, 0),
+		blocked_tile + Vector2i(1, 0),
+		blocked_tile + Vector2i(0, -1),
+		blocked_tile + Vector2i(0, 1),
+		blocked_tile + Vector2i(-1, -1),
+		blocked_tile + Vector2i(1, -1),
+		blocked_tile + Vector2i(-1, 1),
+		blocked_tile + Vector2i(1, 1)
+	]
+	var best_tile := Vector2i(-1, -1)
+	var best_path_size := 2147483647
+	for candidate in candidates:
+		if not chunk_manager.call("is_tile_inside_map", candidate):
+			continue
+		if _pathfinder.is_point_solid(candidate):
+			continue
+		var candidate_path := _get_path_allowing_blocked_start(start_tile, candidate)
+		if candidate_path.size() >= 2 and candidate_path.size() < best_path_size:
+			best_path_size = candidate_path.size()
+			best_tile = candidate
+	return best_tile
+
+func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Vector2i) -> PackedVector2Array:
+	var start_was_solid := _pathfinder.is_point_solid(start_tile)
+	if start_was_solid:
+		_pathfinder.set_point_solid(start_tile, false)
+	var result := _pathfinder.get_id_path(start_tile, destination_tile)
+	if start_was_solid:
+		_pathfinder.set_point_solid(start_tile, true)
+	return result
+
+func _update_obstacle_target_marker(tile: Vector2i) -> void:
+	if not is_instance_valid(_obstacle_target_marker):
+		_obstacle_target_marker = Node2D.new()
+		_obstacle_target_marker.name = "ObstacleTargetMarker"
+		_obstacle_target_marker.set_script(load("res://scripts/world/tile_target_marker.gd"))
+		add_child(_obstacle_target_marker)
+	_obstacle_target_marker.position = chunk_manager.call("tile_to_world", tile)
+	_obstacle_target_marker.show()
+
+func _clear_obstacle_target_marker() -> void:
+	if is_instance_valid(_obstacle_target_marker):
+		_obstacle_target_marker.hide()
 
 func _on_terrain_tile_changed(tile_x: int, tile_y: int, _terrain_id: String) -> void:
 	if not _pathfinder_ready:
