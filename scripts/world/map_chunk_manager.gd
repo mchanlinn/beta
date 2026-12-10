@@ -22,6 +22,11 @@ var _pending_head := 0
 var _chunk_pool: Array[Node2D] = []
 var _last_min_chunk := Vector2i(-999, -999)
 var _last_max_chunk := Vector2i(-999, -999)
+var _has_refresh_snapshot := false
+var _last_camera_position := Vector2.ZERO
+var _last_camera_zoom := Vector2.ONE
+var _last_camera_rotation := 0.0
+var _last_viewport_size := Vector2.ZERO
 
 func _ready() -> void:
 	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
@@ -29,6 +34,7 @@ func _ready() -> void:
 
 func set_camera(camera: Camera2D) -> void:
 	active_camera = camera
+	_has_refresh_snapshot = false
 	_refresh_chunks()
 
 func _process(_delta: float) -> void:
@@ -40,9 +46,24 @@ func _refresh_chunks() -> void:
 	if not is_instance_valid(active_camera):
 		return
 
-	var view_size := get_viewport_rect().size / active_camera.zoom
+	var viewport_size := get_viewport_rect().size
+	var camera_position := active_camera.global_position
+	var camera_zoom := active_camera.zoom
+	var camera_rotation := active_camera.global_rotation
+	var camera_unchanged := (
+		camera_position.is_equal_approx(_last_camera_position)
+		and camera_zoom.is_equal_approx(_last_camera_zoom)
+		and is_equal_approx(camera_rotation, _last_camera_rotation)
+		and viewport_size.is_equal_approx(_last_viewport_size)
+	)
+	# Avoid repeating coordinate conversion and chunk/view intersection work
+	# on idle frames. Pending chunk creation still runs in _process().
+	if _has_refresh_snapshot and camera_unchanged:
+		return
+
+	var view_size := viewport_size / camera_zoom
 	var half_view := view_size * 0.5
-	var center := active_camera.global_position
+	var center := camera_position
 	var corners := [
 		center + Vector2(-half_view.x, -half_view.y),
 		center + Vector2(half_view.x, -half_view.y),
@@ -141,6 +162,12 @@ func _refresh_chunks() -> void:
 		else:
 			var chunk: Node2D = active_chunks[key]
 			chunk.visible = _visible_chunks.has(key)
+
+	_last_camera_position = camera_position
+	_last_camera_zoom = camera_zoom
+	_last_camera_rotation = camera_rotation
+	_last_viewport_size = viewport_size
+	_has_refresh_snapshot = true
 
 ## Test a chunk's projected world-space bounds against the camera viewport.
 ## Extra vertical padding accounts for tall tree sprites extending above their tile.
