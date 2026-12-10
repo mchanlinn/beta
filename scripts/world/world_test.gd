@@ -31,6 +31,8 @@ var _pathfinder_ready := false
 var _last_obstacle_target := Vector2i(-1, -1)
 var _obstacle_target_marker: Node2D
 var _stop_button: Button
+var _combat_target: Node2D
+var _combat_cooldown_timer := 0.0
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
@@ -40,10 +42,13 @@ func _ready() -> void:
 	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
 		TerrainData.tile_changed.connect(_on_terrain_tile_changed)
 	_spawn_test_worker()
+	_spawn_test_enemy()
 	_build_hud()
 	_clamp_camera()
 
 func _process(delta: float) -> void:
+	_process_combat(delta)
+
 	# Keep the destination marker visible while the selected unit is travelling.
 	# Hide it as soon as the unit reaches its destination or stops.
 	if is_instance_valid(_obstacle_target_marker) and _obstacle_target_marker.visible:
@@ -289,6 +294,17 @@ func _spawn_test_worker() -> void:
 	add_child(worker)
 	_units.append(worker)
 
+func _spawn_test_enemy() -> void:
+	# Temporary opposing unit for validating the first combat loop.
+	var tile := Vector2i(MAP_WIDTH / 2 + 5, MAP_HEIGHT / 2)
+	var enemy: Node2D = UNIT_ACTOR_SCENE.instantiate()
+	if not enemy.call("configure", "swordsman", "rome", chunk_manager.call("tile_to_world", tile)):
+		enemy.queue_free()
+		return
+	enemy.name = "TestEnemySwordsman"
+	add_child(enemy)
+	_units.append(enemy)
+
 func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 	# InputEventScreenTouch.position is in viewport coordinates. The viewport
 	# canvas transform includes the active Camera2D, so invert it to get world
@@ -322,6 +338,12 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 		return
 
 	if is_instance_valid(nearest_unit):
+		if is_instance_valid(_selected_unit) and nearest_unit != _selected_unit:
+			var selected_civ := str(_selected_unit.call("get_civilization_id"))
+			var target_civ := str(nearest_unit.call("get_civilization_id"))
+			if selected_civ != target_civ and bool(_selected_unit.call("can_attack")):
+				_set_combat_target(nearest_unit)
+				return
 		if is_instance_valid(_selected_unit):
 			_selected_unit.call("set_selected", false)
 		_selected_unit = nearest_unit
@@ -340,7 +362,48 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			_clear_unit_selection()
 			_clear_obstacle_target_marker()
 
+func _set_combat_target(target: Node2D) -> void:
+	if not is_instance_valid(_selected_unit) or not is_instance_valid(target):
+		return
+	if not bool(_selected_unit.call("can_attack")) or not bool(target.get("is_alive")):
+		return
+	_combat_target = target
+	_combat_cooldown_timer = 0.0
+	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target.global_position)
+	_update_obstacle_target_marker(target_tile, true)
+
+func _process_combat(delta: float) -> void:
+	if not is_instance_valid(_combat_target):
+		_combat_target = null
+		return
+	if not is_instance_valid(_selected_unit) or not bool(_selected_unit.get("is_alive")):
+		_combat_target = null
+		return
+	if not bool(_combat_target.get("is_alive")) or not bool(_selected_unit.call("can_attack")):
+		_combat_target = null
+		_clear_obstacle_target_marker()
+		return
+
+	var attacker_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
+	var target_tile: Vector2i = chunk_manager.call("world_to_tile", _combat_target.global_position)
+	var tile_distance := maxi(absi(attacker_tile.x - target_tile.x), absi(attacker_tile.y - target_tile.y))
+	var attack_range := float(_selected_unit.call("get_attack_range_tiles"))
+	if float(tile_distance) > attack_range:
+		# P2.13 validates range but deliberately does not add chase AI yet.
+		return
+
+	_combat_cooldown_timer -= delta
+	if _combat_cooldown_timer > 0.0:
+		return
+	var raw_damage := float(_selected_unit.call("get_attack_damage"))
+	var target_armor := float(_combat_target.call("get_armor"))
+	var applied_damage := maxf(raw_damage - target_armor, 1.0)
+	_combat_target.call("apply_damage", applied_damage)
+	_combat_cooldown_timer = float(_selected_unit.call("get_attack_cooldown"))
+
 func _clear_unit_selection() -> void:
+	_combat_target = null
+	_combat_cooldown_timer = 0.0
 	if is_instance_valid(_selected_unit):
 		_selected_unit.call("set_selected", false)
 	_selected_unit = null
@@ -355,6 +418,8 @@ func _stop_selected_unit() -> void:
 		_update_stop_button_visibility()
 		return
 	_selected_unit.call("stop_moving")
+	_combat_target = null
+	_combat_cooldown_timer = 0.0
 	_last_obstacle_target = Vector2i(-1, -1)
 	_clear_obstacle_target_marker()
 
