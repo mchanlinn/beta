@@ -34,6 +34,8 @@ func _ready() -> void:
 	TerrainData.initialize_map(MAP_WIDTH, MAP_HEIGHT, 20261210)
 	_build_world()
 	_build_pathfinder()
+	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
+		TerrainData.tile_changed.connect(_on_terrain_tile_changed)
 	_spawn_test_worker()
 	_build_hud()
 	_clamp_camera()
@@ -106,7 +108,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.5 • TERRAIN OBSTACLE PATHING\nRock/Water: Blocked  |  Hill/Forest: Passable"
+	info.text = "P2.6 • DYNAMIC TERRAIN PATHING\nTerrain changes update routes immediately"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -283,7 +285,13 @@ func _issue_move_order(target_world: Vector2) -> void:
 	if _pathfinder.is_point_solid(target_tile):
 		return
 
+	# If terrain changed underneath the unit, allow it to path out of that tile.
+	var start_was_solid := _pathfinder.is_point_solid(start_tile)
+	if start_was_solid:
+		_pathfinder.set_point_solid(start_tile, false)
 	var tile_path := _pathfinder.get_id_path(start_tile, target_tile)
+	if start_was_solid:
+		_pathfinder.set_point_solid(start_tile, true)
 	if tile_path.size() < 2:
 		return
 
@@ -294,3 +302,26 @@ func _issue_move_order(target_world: Vector2) -> void:
 		world_path.append(chunk_manager.call("tile_to_world", tile))
 		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 	_selected_unit.call("set_move_path", world_path, multipliers)
+
+func _on_terrain_tile_changed(tile_x: int, tile_y: int, _terrain_id: String) -> void:
+	if not _pathfinder_ready:
+		return
+	var changed_tile := Vector2i(tile_x, tile_y)
+	_pathfinder.set_point_solid(changed_tile, not TerrainData.is_tile_walkable(tile_x, tile_y))
+
+	# Stop any unit whose current tile or remaining route has just become blocked.
+	for unit in _units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		var current_tile: Vector2i = chunk_manager.call("world_to_tile", unit.global_position)
+		if current_tile == changed_tile and _pathfinder.is_point_solid(changed_tile):
+			unit.call("stop_moving")
+			continue
+		if not bool(unit.call("is_moving")):
+			continue
+		var remaining_path: PackedVector2Array = unit.call("get_remaining_path")
+		for waypoint in remaining_path:
+			var waypoint_tile: Vector2i = chunk_manager.call("world_to_tile", waypoint)
+			if waypoint_tile == changed_tile and _pathfinder.is_point_solid(changed_tile):
+				unit.call("stop_moving")
+				break
