@@ -381,10 +381,20 @@ func _set_combat_target(target: Node2D) -> void:
 		return
 	if not bool(_selected_unit.call("can_attack")) or not bool(target.get("is_alive")):
 		return
+
+	# A new attack order must override any existing rally/move path immediately.
+	# Otherwise _process_combat waits for the old path to finish before chasing.
+	_selected_unit.call("stop_moving")
 	_combat_target = target
 	_combat_cooldown_timer = 0.0
 	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target.global_position)
 	_update_obstacle_target_marker(target_tile, true)
+
+	var attack_range := float(_selected_unit.call("get_attack_range_tiles"))
+	var attacker_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
+	var tile_distance := maxi(absi(attacker_tile.x - target_tile.x), absi(attacker_tile.y - target_tile.y))
+	if float(tile_distance) > attack_range:
+		_issue_combat_chase(target_tile, attack_range)
 
 func _process_combat(delta: float) -> void:
 	if not is_instance_valid(_combat_target):
