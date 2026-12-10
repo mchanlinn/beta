@@ -43,6 +43,12 @@ func _ready() -> void:
 	_clamp_camera()
 
 func _process(delta: float) -> void:
+	# Keep the destination marker visible while the selected unit is travelling.
+	# Hide it as soon as the unit reaches its destination or stops.
+	if is_instance_valid(_obstacle_target_marker) and _obstacle_target_marker.visible:
+		if not is_instance_valid(_selected_unit) or not bool(_selected_unit.call("is_moving")):
+			_clear_obstacle_target_marker()
+
 	_performance_refresh_timer += delta
 	if _performance_refresh_timer < PERFORMANCE_REFRESH_INTERVAL:
 		return
@@ -327,10 +333,10 @@ func _issue_move_order(target_world: Vector2) -> void:
 		_update_obstacle_target_marker(target_tile)
 	else:
 		tile_path = _get_path_allowing_blocked_start(start_tile, destination_tile)
-		_last_obstacle_target = Vector2i(-1, -1)
-		_clear_obstacle_target_marker()
+		_last_obstacle_target = destination_tile
 
 	if tile_path.size() < 2:
+		_clear_obstacle_target_marker()
 		return
 
 	var world_path := PackedVector2Array()
@@ -340,6 +346,7 @@ func _issue_move_order(target_world: Vector2) -> void:
 		world_path.append(chunk_manager.call("tile_to_world", tile))
 		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 	_selected_unit.call("set_move_path", world_path, multipliers)
+	_update_obstacle_target_marker(destination_tile, _pathfinder.is_point_solid(target_tile))
 
 ## Treat a tapped tree/rock sprite as occupied even when its terrain tile
 ## (for example forest) is normally walkable. Route to a reachable neighbor.
@@ -378,6 +385,7 @@ func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 		world_path.append(chunk_manager.call("tile_to_world", tile))
 		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 	_selected_unit.call("set_move_path", world_path, multipliers)
+	_update_obstacle_target_marker(object_tile, true)
 
 func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vector2i) -> Vector2i:
 	var candidates: Array[Vector2i] = [
@@ -422,13 +430,14 @@ func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Ve
 		_pathfinder.set_point_solid(start_tile, true)
 	return result
 
-func _update_obstacle_target_marker(tile: Vector2i) -> void:
+func _update_obstacle_target_marker(tile: Vector2i, is_obstacle := true) -> void:
 	if not is_instance_valid(_obstacle_target_marker):
 		_obstacle_target_marker = Node2D.new()
 		_obstacle_target_marker.name = "ObstacleTargetMarker"
 		_obstacle_target_marker.set_script(load("res://scripts/world/tile_target_marker.gd"))
 		add_child(_obstacle_target_marker)
 	_obstacle_target_marker.position = chunk_manager.call("tile_to_world", tile)
+	_obstacle_target_marker.call("set_obstacle_target", is_obstacle)
 	_obstacle_target_marker.show()
 
 func _clear_obstacle_target_marker() -> void:
