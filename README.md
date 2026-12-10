@@ -92,3 +92,12 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 - Tapping a blocked terrain tile marks it as an interaction target. With a Worker selected, the pathfinder chooses the shortest reachable walkable neighboring tile and stops there instead of attempting to enter the obstacle. The same helper is intended for future walls and buildings.
 - Details: `docs/P2_7_ADJACENT_TILE_MOVEMENT.md`.
+
+
+## P2.8 — Environment Object Tap Selection
+
+- Environment sprite records now carry their tile and asset identity and can be hit-tested using the rendered sprite bounds.
+- Tapping a visible tree, conifer, shrub, berry bush, rock, or boulder cluster selects its tile target; the front-most sprite in a chunk wins when sprite bounds overlap.
+- With a Worker selected, the object tile is temporarily blocked for the path query and the Worker routes to the nearest reachable adjacent tile. The tile's original terrain walkability is restored immediately after the query.
+- No physics bodies or per-object scene nodes are added; hit testing runs only on tap.
+- Details: `docs/P2_8_ENVIRONMENT_OBJECT_TAP_SELECTION.md`. Godot import and Android runtime validation are still required.
