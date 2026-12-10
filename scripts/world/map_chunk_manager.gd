@@ -14,6 +14,7 @@ const MAX_POOLED_CHUNKS := 24
 var active_camera: Camera2D
 var active_chunks: Dictionary = {}
 var _wanted_chunks: Dictionary = {}
+var _visible_chunks: Dictionary = {}
 var _pending_chunks: Array[Vector2i] = []
 var _pending_set: Dictionary = {}
 var _chunk_pool: Array[Node2D] = []
@@ -89,6 +90,7 @@ func _refresh_chunks() -> void:
 	)
 
 	_wanted_chunks.clear()
+	_visible_chunks.clear()
 	_pending_chunks.clear()
 	_pending_set.clear()
 
@@ -98,6 +100,12 @@ func _refresh_chunks() -> void:
 		for chunk_x in range(wanted_min.x, wanted_max.x + 1):
 			var key := Vector2i(chunk_x, chunk_y)
 			_wanted_chunks[key] = true
+			var is_visible := (
+				chunk_x >= visible_min.x and chunk_x <= visible_max.x
+				and chunk_y >= visible_min.y and chunk_y <= visible_max.y
+			)
+			if is_visible:
+				_visible_chunks[key] = true
 			if active_chunks.has(key):
 				continue
 			if chunk_x >= visible_min.x and chunk_x <= visible_max.x and chunk_y >= visible_min.y and chunk_y <= visible_max.y:
@@ -121,10 +129,14 @@ func _refresh_chunks() -> void:
 	for key in preload_queue:
 		_enqueue_chunk(key)
 
-	# Recycle chunks outside the visible + preload window instead of freeing them.
+	# Keep preload chunks resident but do not render them until they enter the view.
+	# This avoids drawing off-screen terrain sprites and meshes during camera movement.
 	for key in active_chunks.keys():
 		if not _wanted_chunks.has(key):
 			_recycle_chunk(key)
+		else:
+			var chunk: Node2D = active_chunks[key]
+			chunk.visible = _visible_chunks.has(key)
 
 func _on_terrain_tile_changed(tile_x: int, tile_y: int, _terrain_id: String) -> void:
 	if tile_x < 0 or tile_y < 0 or tile_x >= map_width or tile_y >= map_height:
@@ -167,7 +179,7 @@ func _create_chunk(key: Vector2i) -> void:
 		tile_size
 	)
 	chunk.position = _get_chunk_world_position(key)
-	chunk.show()
+	chunk.visible = _visible_chunks.has(key)
 	add_child(chunk)
 	chunk.queue_redraw()
 	active_chunks[key] = chunk
