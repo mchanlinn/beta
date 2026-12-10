@@ -17,6 +17,7 @@ var _cliff_mesh: ArrayMesh
 var _ground_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
 var _detail_mesh: ArrayMesh
+var _environment_assets: Dictionary = {}
 var _water_segments := PackedVector2Array()
 var _grid_segments := PackedVector2Array()
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	queue_redraw()
 
 func _build_geometry() -> void:
+	_environment_assets = DataRegistry.get_all("environment_assets")
 	var vertices := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -313,68 +315,117 @@ func _build_environment_prop(
 	indices: PackedInt32Array
 ) -> void:
 	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
-	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 97)
+	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
+	var roll := posmod(stable_hash, 100)
 
-	if terrain_id == "forest" and stable_hash % TREE_DENSITY_DIVISOR == 0:
-		_append_tree(center, stable_hash, vertices, colors, indices)
-	elif terrain_id == "mountain" and stable_hash % ROCK_DENSITY_DIVISOR == 0:
-		_append_rock(center, stable_hash, vertices, colors, indices)
+	if terrain_id == "forest":
+		var forest_roll := posmod(stable_hash * 7, 100)
+		if forest_roll < 43:
+			_append_broadleaf_tree(center, stable_hash, vertices, colors, indices)
+		elif forest_roll < 72:
+			_append_conifer_tree(center, stable_hash, vertices, colors, indices)
+		elif forest_roll < 88:
+			_append_shrub(center, stable_hash, false, vertices, colors, indices)
+		elif forest_roll < 96:
+			_append_berry_bush(center, stable_hash, vertices, colors, indices)
+		else:
+			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
+	elif terrain_id == "mountain":
+		if roll < 58:
+			_append_rock(center, stable_hash, vertices, colors, indices)
+		elif roll < 78:
+			_append_boulder_cluster(center, stable_hash, vertices, colors, indices)
+		else:
+			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
+	elif terrain_id == "grass":
+		if roll < 7:
+			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
+		elif roll < 9:
+			_append_shrub(center, stable_hash, true, vertices, colors, indices)
 
-func _append_tree(
-	center: Vector2,
-	variant: int,
-	vertices: PackedVector2Array,
-	colors: PackedColorArray,
-	indices: PackedInt32Array
+func _append_broadleaf_tree(
+	center: Vector2, variant: int,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
 ) -> void:
-	var scale_factor := 0.82 + float(variant % 4) * 0.08
-	var trunk_width := 4.0 * scale_factor
-	var trunk_height := 11.0 * scale_factor
-	var trunk_color := Color("#60452b")
-	_append_quad(
-		center + Vector2(-trunk_width * 0.5, -trunk_height),
-		center + Vector2(trunk_width * 0.5, -trunk_height),
-		center + Vector2(trunk_width * 0.5, 1.0),
-		center + Vector2(-trunk_width * 0.5, 1.0),
-		trunk_color,
-		vertices,
-		colors,
-		indices
-	)
+	var scale_factor := 0.78 + float(variant % 5) * 0.09
+	var trunk_height := 10.0 * scale_factor
+	_append_quad(center + Vector2(-2.0, -trunk_height), center + Vector2(2.0, -trunk_height),
+		center + Vector2(2.0, 1.0), center + Vector2(-2.0, 1.0),
+		Color("#65472d"), vertices, colors, indices)
+	var crown := center + Vector2(0.0, -trunk_height - 9.0 * scale_factor)
+	var radius := 8.0 * scale_factor
+	var greens := [Color("#315d32"), Color("#477b3e"), Color("#5b8a45")]
+	for i in range(3):
+		var offset := Vector2(float(i - 1) * radius * 0.62, float((variant + i) % 3) * 2.0)
+		_append_triangle(crown + offset + Vector2(0, -radius),
+			crown + offset + Vector2(-radius, radius * 0.45),
+			crown + offset + Vector2(radius, radius * 0.45),
+			greens[i], vertices, colors, indices)
 
-	var canopy_width := 12.0 * scale_factor
-	var canopy_height := 24.0 * scale_factor
-	var canopy_top := center + Vector2(0.0, -canopy_height)
-	var canopy_left := center + Vector2(-canopy_width * 0.5, -canopy_height * 0.35)
-	var canopy_right := center + Vector2(canopy_width * 0.5, -canopy_height * 0.35)
-	var canopy_base := center + Vector2(0.0, -2.0)
-	_append_triangle(canopy_top, canopy_left, canopy_right, Color("#244b2b"), vertices, colors, indices)
-	_append_triangle(
-		center + Vector2(0.0, -canopy_height * 0.68),
-		canopy_left + Vector2(1.5, canopy_height * 0.28),
-		canopy_right + Vector2(-1.5, canopy_height * 0.28),
-		Color("#376b38"),
-		vertices,
-		colors,
-		indices
-	)
-	_append_triangle(canopy_base, canopy_left, canopy_right, Color("#477a3d"), vertices, colors, indices)
-
-func _append_rock(
-	center: Vector2,
-	variant: int,
-	vertices: PackedVector2Array,
-	colors: PackedColorArray,
-	indices: PackedInt32Array
+func _append_conifer_tree(
+	center: Vector2, variant: int,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
 ) -> void:
-	var width := 9.0 + float(variant % 3) * 2.0
-	var height := 8.0 + float(variant % 4) * 1.5
-	var left := center + Vector2(-width * 0.5, 0.0)
-	var top := center + Vector2(-width * 0.12, -height)
-	var right := center + Vector2(width * 0.5, -1.0)
-	var bottom := center + Vector2(width * 0.18, height * 0.18)
-	_append_triangle(top, left, right, Color("#aaa69a"), vertices, colors, indices)
-	_append_triangle(top, bottom, right, Color("#77766e"), vertices, colors, indices)
+	var scale_factor := 0.8 + float(variant % 4) * 0.1
+	var height := 27.0 * scale_factor
+	_append_quad(center + Vector2(-1.5, -8), center + Vector2(1.5, -8),
+		center + Vector2(1.5, 1), center + Vector2(-1.5, 1),
+		Color("#60452b"), vertices, colors, indices)
+	for layer in range(3):
+		var y := -height + float(layer) * height * 0.28
+		var width := (5.0 + float(layer) * 3.2) * scale_factor
+		var base_y := y + height * 0.48
+		_append_triangle(center + Vector2(0, y),
+			center + Vector2(-width, base_y),
+			center + Vector2(width, base_y),
+			[Color("#244b32"), Color("#32633a"), Color("#3e7440")][layer],
+			vertices, colors, indices)
+
+func _append_shrub(
+	center: Vector2, variant: int, sparse: bool,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
+) -> void:
+	var width := (7.0 if sparse else 10.0) + float(variant % 4)
+	var height := 7.0 + float(variant % 3) * 1.5
+	var color := Color("#66864a") if sparse else Color("#416d3b")
+	_append_triangle(center + Vector2(0, -height), center + Vector2(-width, 0),
+		center + Vector2(width, 0), color, vertices, colors, indices)
+	_append_triangle(center + Vector2(0, -height * 0.7), center + Vector2(-width * 0.45, 1),
+		center + Vector2(width * 0.45, 1), color.lightened(0.18), vertices, colors, indices)
+
+func _append_berry_bush(
+	center: Vector2, variant: int,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
+) -> void:
+	_append_shrub(center, variant, false, vertices, colors, indices)
+	for berry in range(3):
+		var offset := Vector2(float(berry - 1) * 4.0, -4.0 - float((berry + variant) % 2) * 2.0)
+		_append_triangle(center + offset + Vector2(0, -2), center + offset + Vector2(-1.8, 1),
+			center + offset + Vector2(1.8, 1), Color("#a94332"), vertices, colors, indices)
+
+func _append_grass_tuft(
+	center: Vector2, variant: int,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
+) -> void:
+	for blade in range(3):
+		var x := float(blade - 1) * 3.0
+		var lean := float(posmod(variant + blade, 3) - 1) * 2.0
+		_append_triangle(center + Vector2(x + lean, -8.0 - float(blade % 2) * 2.0),
+			center + Vector2(x - 1.0, 0), center + Vector2(x + 2.0, 0),
+			[Color("#78934a"), Color("#91a957"), Color("#617d3e")][blade],
+			vertices, colors, indices)
+
+func _append_boulder_cluster(
+	center: Vector2, variant: int,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
+) -> void:
+	for rock_index in range(3):
+		var offset := Vector2(float(rock_index - 1) * 6.0, float(rock_index % 2) * 2.0)
+		var width := 4.0 + float(posmod(variant + rock_index, 3))
+		_append_triangle(center + offset + Vector2(0, -7.0 - width),
+			center + offset + Vector2(-width, 0), center + offset + Vector2(width, 0),
+			Color("#99978b") if rock_index % 2 == 0 else Color("#77766e"),
+			vertices, colors, indices)
 
 func _append_triangle(
 	a: Vector2,
