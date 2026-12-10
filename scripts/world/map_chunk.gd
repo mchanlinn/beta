@@ -9,7 +9,7 @@ extends Node2D
 @export var tile_size: Vector2 = Vector2(64.0, 32.0)
 
 const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.18)
-const TREE_DENSITY_DIVISOR := 5
+const TREE_DENSITY_DIVISOR := 3
 const ROCK_DENSITY_DIVISOR := 4
 
 var _tile_mesh: ArrayMesh
