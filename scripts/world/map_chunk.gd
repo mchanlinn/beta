@@ -677,21 +677,21 @@ func hit_test_environment_object(local_position: Vector2) -> Dictionary:
 			sprite_size
 		)
 		var asset_id := str(sprite_data["asset_id"])
-		var hit_bounds := destination.grow(9.0)
+		# Measure from the visual center rather than the atlas rectangle's
+		# bottom anchor. This is more reliable for small rock sprites.
+		var visual_center := destination.get_center()
+		var distance_squared := local_position.distance_squared_to(visual_center)
+		var hit_radius := maxf(30.0, sprite_size.length() * 0.72)
 		if asset_id == "rock" or asset_id == "boulder_cluster":
-			hit_bounds = destination.grow(13.0)
-		if not hit_bounds.has_point(local_position):
+			hit_radius = maxf(hit_radius, 42.0)
+		if distance_squared > hit_radius * hit_radius:
 			continue
-
-		# Use the visible sprite's lower-center anchor for proximity scoring.
-		# This avoids a later overlapping sprite's transparent bounds stealing the tap.
-		var anchor := sprite_position
-		var distance := local_position.distance_squared_to(anchor)
-		if distance < best_distance:
-			best_distance = distance
+		if distance_squared < best_distance:
+			best_distance = distance_squared
 			best_result = {
 				"tile": sprite_data["tile"],
-				"object_id": asset_id
+				"object_id": asset_id,
+				"hit_distance_squared": distance_squared
 			}
 	return best_result
 
