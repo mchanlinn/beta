@@ -200,8 +200,30 @@ func get_tile_color(tile_x: int, tile_y: int) -> Color:
 	return Color(str(definition.get("color", "#526b3d")))
 
 func is_tile_walkable(tile_x: int, tile_y: int) -> bool:
-	var definition: Dictionary = _terrain_definitions.get(get_tile_type(tile_x, tile_y), {})
+	var terrain_id := get_tile_type(tile_x, tile_y)
+	if terrain_id == "water":
+		return false
+	if terrain_id == "mountain":
+		# Match the deterministic mountain prop roll used by map_chunk.gd.
+		# Rock outcrops and boulder clusters block movement; bare rocky ground
+		# remains traversable.
+		return not _is_rock_obstacle_tile(tile_x, tile_y)
+	var definition: Dictionary = _terrain_definitions.get(terrain_id, {})
 	return bool(definition.get("walkable", false))
+
+func _is_rock_obstacle_tile(tile_x: int, tile_y: int) -> bool:
+	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
+	var roll := stable_hash % 100
+	var entries: Array = DataRegistry.get_all("environment_assets").get("mountain", [])
+	var cursor := 0
+	for entry in entries:
+		if not entry is Dictionary:
+			continue
+		cursor += int(entry.get("weight", 0))
+		if roll < cursor:
+			var asset_id := str(entry.get("id", ""))
+			return asset_id == "rock" or asset_id == "boulder_cluster"
+	return false
 
 func get_movement_multiplier(tile_x: int, tile_y: int) -> float:
 	var definition: Dictionary = _terrain_definitions.get(get_tile_type(tile_x, tile_y), {})
