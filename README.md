@@ -51,3 +51,6 @@ Chunk streaming's inter-build scheduling budget is raised from 7 ms to 18 ms whi
 
 ### P1.22.5 per-chunk terrain color cache
 Terrain hex colors are parsed once per chunk and reused for tile color variation, avoiding repeated string-to-Color conversion during mesh generation. Chunk streaming remains at a 7 ms scheduling budget and two chunks per frame. See [P1.22.5 notes](docs/P1_22_5_TERRAIN_COLOR_CACHE.md). Android profiling is still required.
+
+### P1.22.6 expanded preload ring
+The chunk preload ring is increased from one to two chunks around the viewport to provide more ready terrain during fast panning. The 7 ms scheduling budget, two-chunk-per-frame cap, and 30 FPS target remain unchanged. See [P1.22.6 notes](docs/P1_22_6_EXPANDED_PRELOAD_RING.md). Android validation is required.
