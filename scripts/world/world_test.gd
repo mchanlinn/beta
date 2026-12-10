@@ -8,7 +8,7 @@ const TILE_SIZE := Vector2(64.0, 32.0)
 const TARGET_FPS := 30
 const PERFORMANCE_REFRESH_INTERVAL := 0.5
 const UNIT_ACTOR_SCENE := preload("res://scenes/units/unit_actor.tscn")
-const UNIT_TAP_RADIUS := 26.0
+const UNIT_TAP_RADIUS_SCREEN := 48.0
 const TAP_SCREEN_THRESHOLD := 18.0
 
 const MIN_ZOOM := 0.45
@@ -237,9 +237,16 @@ func _spawn_test_worker() -> void:
 	_units.append(worker)
 
 func _select_unit_at_screen_position(screen_position: Vector2) -> void:
-	var world_position := get_global_transform_with_canvas().affine_inverse() * screen_position
+	# InputEventScreenTouch.position is in viewport coordinates. The viewport
+	# canvas transform includes the active Camera2D, so invert it to get world
+	# coordinates reliably on both Android touch and desktop mouse input.
+	var canvas_transform := get_viewport().get_canvas_transform()
+	var world_position := canvas_transform.affine_inverse() * screen_position
+	var zoom_scale := maxf(camera.zoom.x, 0.01)
+	# Keep the hit target finger-friendly regardless of the current camera zoom.
+	var hit_radius_world := UNIT_TAP_RADIUS_SCREEN / zoom_scale
 	var nearest_unit: Node2D
-	var nearest_distance := UNIT_TAP_RADIUS
+	var nearest_distance := hit_radius_world
 	for unit in _units:
 		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
 			continue
