@@ -63,3 +63,8 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Spawns a test Myanmar Worker at the map center and supports tap/click selection with a visible selection ring.
 - Empty-ground tap clears selection; camera pan and zoom gestures remain available.
 - Details: `docs/P2_2_UNIT_SPAWN_AND_TOUCH_SELECTION.md`.
+
+## P2.3 — Unit Movement & Pathfinding
+
+- Selected Worker moves to a tapped walkable tile using AStarGrid2D; water and mountains block routes, and terrain movement multipliers affect speed.
+- Details: `docs/P2_3_UNIT_MOVEMENT_AND_PATHFINDING.md`.
