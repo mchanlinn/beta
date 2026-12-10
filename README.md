@@ -101,3 +101,10 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - With a Worker selected, the object tile is temporarily blocked for the path query and the Worker routes to the nearest reachable adjacent tile. The tile's original terrain walkability is restored immediately after the query.
 - No physics bodies or per-object scene nodes are added; hit testing runs only on tap.
 - Details: `docs/P2_8_ENVIRONMENT_OBJECT_TAP_SELECTION.md`. Godot import and Android runtime validation are still required.
+
+
+## P2.9 — Unit Command Feedback
+
+- Every successful Worker move order displays a ground destination marker: green for walkable movement destinations and gold for blocked terrain/environment-object targets.
+- The marker follows the latest move order and clears when the selected unit reaches its destination or stops moving.
+- The existing adjacent-tile obstacle movement rule is preserved. Details: `docs/P2_9_UNIT_COMMAND_FEEDBACK.md`. Godot and Android runtime validation are required.
