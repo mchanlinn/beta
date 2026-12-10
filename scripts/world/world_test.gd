@@ -148,7 +148,7 @@ func _build_hud() -> void:
 	_stop_button = Button.new()
 	_stop_button.name = "StopUnitButton"
 	_stop_button.text = "STOP"
-	_stop_button.tooltip_text = "Stop the selected unit"
+	_stop_button.tooltip_text = "Stop all selected units"
 	_stop_button.custom_minimum_size = Vector2(116, 52)
 	_stop_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_stop_button.offset_left = -128
