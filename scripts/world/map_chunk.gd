@@ -15,6 +15,7 @@ const ROCK_DENSITY_DIVISOR := 4
 var _tile_mesh: ArrayMesh
 var _cliff_mesh: ArrayMesh
 var _ground_mesh: ArrayMesh
+var _shadow_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
 var _detail_mesh: ArrayMesh
 var _environment_assets: Dictionary = {}
@@ -54,6 +55,9 @@ func _build_geometry() -> void:
 	var ground_vertices := PackedVector2Array()
 	var ground_colors := PackedColorArray()
 	var ground_indices := PackedInt32Array()
+	var shadow_vertices := PackedVector2Array()
+	var shadow_colors := PackedColorArray()
+	var shadow_indices := PackedInt32Array()
 	var prop_vertices := PackedVector2Array()
 	var prop_colors := PackedColorArray()
 	var prop_indices := PackedInt32Array()
@@ -108,16 +112,27 @@ func _build_geometry() -> void:
 				ground_indices
 			)
 
+	# Build natural props in isometric painter order (back to front).
+	# Sorting by x+y ensures objects farther north are submitted first.
+	for depth in range(start_x + start_y, end_x + end_y - 1):
+		for tile_x in range(start_x, end_x):
+			var tile_y := depth - tile_x
+			if tile_y < start_y or tile_y >= end_y:
+				continue
+			var ground_center := _get_local_tile_center(tile_x, tile_y)
+			var elevation := TerrainData.get_tile_elevation(tile_x, tile_y)
+			var center := ground_center + Vector2(0.0, -float(elevation) * 10.0)
+			_build_environment_shadow(
+				tile_x, tile_y, center,
+				shadow_vertices, shadow_colors, shadow_indices
+			)
 			_build_environment_prop(
-				tile_x,
-				tile_y,
-				center,
-				prop_vertices,
-				prop_colors,
-				prop_indices
+				tile_x, tile_y, center,
+				prop_vertices, prop_colors, prop_indices
 			)
 
 	_tile_mesh = _create_mesh(vertices, colors, indices)
+	_shadow_mesh = _create_mesh(shadow_vertices, shadow_colors, shadow_indices)
 	_cliff_mesh = _create_mesh(cliff_vertices, cliff_colors, cliff_indices)
 	_ground_mesh = _create_mesh(ground_vertices, ground_colors, ground_indices)
 	_prop_mesh = _create_mesh(prop_vertices, prop_colors, prop_indices)
@@ -301,6 +316,65 @@ func _build_terrain_ground(
 			Color("#aaa69a"), Color("#77766e"),
 			Color("#5e5d57"), Color("#89877e")
 		]))
+	indices.append_array(PackedInt32Array([
+		base, base + 1, base + 2,
+		base, base + 2, base + 3
+	]))
+
+func _build_environment_shadow(
+	tile_x: int,
+	tile_y: int,
+	center: Vector2,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
+	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
+	var group := ""
+	match terrain_id:
+		"forest":
+			group = "forest"
+		"mountain":
+			group = "mountain"
+		"grass":
+			group = "grass"
+		_:
+			return
+	var asset_id := _pick_environment_asset(group, stable_hash % 100)
+	if asset_id == "" or asset_id == "grass_tuft":
+		return
+
+	var radius_x := 5.0
+	var radius_y := 2.2
+	match asset_id:
+		"broadleaf_tree":
+			radius_x = 8.0
+			radius_y = 3.6
+		"conifer_tree":
+			radius_x = 6.0
+			radius_y = 2.8
+		"shrub", "berry_bush":
+			radius_x = 6.0
+			radius_y = 2.5
+		"rock":
+			radius_x = 6.0
+			radius_y = 2.8
+		"boulder_cluster":
+			radius_x = 9.0
+			radius_y = 3.4
+
+	var shadow_center := center + Vector2(1.5, 2.0)
+	var shadow_color := Color(0.10, 0.12, 0.08, 0.28)
+	var points := PackedVector2Array([
+		shadow_center + Vector2(-radius_x, 0),
+		shadow_center + Vector2(0, -radius_y),
+		shadow_center + Vector2(radius_x, 0),
+		shadow_center + Vector2(0, radius_y)
+	])
+	var base := vertices.size()
+	vertices.append_array(points)
+	colors.append_array(PackedColorArray([shadow_color, shadow_color, shadow_color, shadow_color]))
 	indices.append_array(PackedInt32Array([
 		base, base + 1, base + 2,
 		base, base + 2, base + 3
@@ -534,5 +608,7 @@ func _draw() -> void:
 		draw_multiline(_grid_segments, GRID_COLOR, 1.0, true)
 	if not _water_segments.is_empty():
 		draw_multiline(_water_segments, Color("#91c9d4"), 1.4, true)
+	if _shadow_mesh != null and _shadow_mesh.get_surface_count() > 0:
+		draw_mesh(_shadow_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _prop_mesh != null and _prop_mesh.get_surface_count() > 0:
 		draw_mesh(_prop_mesh, null, Transform2D.IDENTITY, Color.WHITE)
