@@ -48,3 +48,6 @@ The complete wanted chunk window, including the one-chunk preload ring, is now r
 
 ### P1.22.4 frame-budget tuning
 Chunk streaming's inter-build scheduling budget is raised from 7 ms to 18 ms while retaining a maximum of two chunk builds per frame and the 30 FPS cap. This allows a second chunk to be scheduled when the first takes around 11–12 ms, improving catch-up throughput during panning at the cost of potentially higher frame time. See [P1.22.4 notes](docs/P1_22_4_FRAME_BUDGET_TUNING.md). Runtime and Android profiling are still required.
+
+### P1.22.5 per-chunk terrain color cache
+Terrain hex colors are parsed once per chunk and reused for tile color variation, avoiding repeated string-to-Color conversion during mesh generation. Chunk streaming remains at a 7 ms scheduling budget and two chunks per frame. See [P1.22.5 notes](docs/P1_22_5_TERRAIN_COLOR_CACHE.md). Android profiling is still required.
