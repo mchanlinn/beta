@@ -26,11 +26,14 @@ var _units: Array[Node2D] = []
 var _selected_unit: Node2D
 var _mouse_press_position := Vector2.ZERO
 var _touch_start_positions: Dictionary = {}
+var _pathfinder := AStarGrid2D.new()
+var _pathfinder_ready := false
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
 	TerrainData.initialize_map(MAP_WIDTH, MAP_HEIGHT, 20261210)
 	_build_world()
+	_build_pathfinder()
 	_spawn_test_worker()
 	_build_hud()
 	_clamp_camera()
@@ -103,7 +106,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.2 • UNIT SPAWN & TOUCH SELECTION\nDrag: Move  |  Pinch: Zoom  |  Tap unit: Select"
+	info.text = "P2.3 • UNIT MOVEMENT & PATHFINDING\nTap unit: Select  |  Tap ground: Move"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -241,8 +244,53 @@ func _select_unit_at_screen_position(screen_position: Vector2) -> void:
 			nearest_distance = distance
 			nearest_unit = unit
 
+	if is_instance_valid(nearest_unit):
+		if is_instance_valid(_selected_unit):
+			_selected_unit.call("set_selected", false)
+		_selected_unit = nearest_unit
+		_selected_unit.call("set_selected", true)
+		return
+
+	if is_instance_valid(_selected_unit):
+		_issue_move_order(world_position)
+	else:
+		_clear_unit_selection()
+
+func _clear_unit_selection() -> void:
 	if is_instance_valid(_selected_unit):
 		_selected_unit.call("set_selected", false)
-	_selected_unit = nearest_unit
-	if is_instance_valid(_selected_unit):
-		_selected_unit.call("set_selected", true)
+	_selected_unit = null
+
+func _build_pathfinder() -> void:
+	_pathfinder.region = Rect2i(0, 0, MAP_WIDTH, MAP_HEIGHT)
+	_pathfinder.cell_size = Vector2.ONE
+	_pathfinder.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_pathfinder.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_pathfinder.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_pathfinder.update()
+	for y in range(MAP_HEIGHT):
+		for x in range(MAP_WIDTH):
+			_pathfinder.set_point_solid(Vector2i(x, y), not TerrainData.is_tile_walkable(x, y))
+	_pathfinder_ready = true
+
+func _issue_move_order(target_world: Vector2) -> void:
+	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
+		return
+	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
+	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target_world)
+	if start_tile.x < 0 or target_tile.x < 0:
+		return
+	if _pathfinder.is_point_solid(target_tile):
+		return
+
+	var tile_path := _pathfinder.get_id_path(start_tile, target_tile)
+	if tile_path.size() < 2:
+		return
+
+	var world_path := PackedVector2Array()
+	var multipliers := PackedFloat32Array()
+	for index in range(1, tile_path.size()):
+		var tile := Vector2i(roundi(tile_path[index].x), roundi(tile_path[index].y))
+		world_path.append(chunk_manager.call("tile_to_world", tile))
+		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
+	_selected_unit.call("set_move_path", world_path, multipliers)
