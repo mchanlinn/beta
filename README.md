@@ -108,3 +108,11 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Every successful Worker move order displays a ground destination marker: green for walkable movement destinations and gold for blocked terrain/environment-object targets.
 - The marker follows the latest move order and clears when the selected unit reaches its destination or stops moving.
 - The existing adjacent-tile obstacle movement rule is preserved. Details: `docs/P2_9_UNIT_COMMAND_FEEDBACK.md`. Godot and Android runtime validation are required.
+
+
+## P2.10 — Unit Stop Command
+
+- Adds a large mobile-friendly STOP button at the bottom-right of the HUD while a unit is selected.
+- Pressing STOP immediately clears the selected unit's remaining movement path and hides its destination marker without deselecting it.
+- Touches on the STOP button are excluded from world selection and camera gestures.
+- Details: `docs/P2_10_UNIT_STOP_COMMAND.md`. Godot and Android runtime validation are required.
