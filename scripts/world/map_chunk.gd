@@ -165,10 +165,10 @@ func _build_water_and_shore_details(
 				]))
 		return
 
-	var right_water := TerrainData.get_tile_type(tile_x + 1, tile_y) == "water"
-	var bottom_water := TerrainData.get_tile_type(tile_x, tile_y + 1) == "water"
-	var left_water := TerrainData.get_tile_type(tile_x - 1, tile_y) == "water"
-	var top_water := TerrainData.get_tile_type(tile_x, tile_y - 1) == "water"
+	var right_water := tile_x + 1 < map_width and TerrainData.get_tile_type(tile_x + 1, tile_y) == "water"
+	var bottom_water := tile_y + 1 < map_height and TerrainData.get_tile_type(tile_x, tile_y + 1) == "water"
+	var left_water := tile_x > 0 and TerrainData.get_tile_type(tile_x - 1, tile_y) == "water"
+	var top_water := tile_y > 0 and TerrainData.get_tile_type(tile_x, tile_y - 1) == "water"
 
 	var top := center + Vector2(0.0, -half_h)
 	var right := center + Vector2(half_w, 0.0)
