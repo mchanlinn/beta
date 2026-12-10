@@ -132,7 +132,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.8 • ENVIRONMENT OBJECT TAP\nTap trees / rocks: select object or move beside it"
+	info.text = "P2.15 • RTS SELECTION\nDouble tap: same unit type  •  Hold + drag: select group"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
