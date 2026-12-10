@@ -2,7 +2,8 @@ extends Node2D
 ## Mobile-friendly chunk streamer with priority loading and a reusable chunk pool.
 
 const CHUNK_SCRIPT := preload("res://scripts/world/map_chunk.gd")
-const CHUNKS_PER_FRAME := 3
+const MAX_CHUNKS_PER_FRAME := 2
+const CHUNK_BUILD_BUDGET_USEC := 7000
 const PRELOAD_RING := 1
 const MAX_POOLED_CHUNKS := 24
 
@@ -17,6 +18,7 @@ var _wanted_chunks: Dictionary = {}
 var _visible_chunks: Dictionary = {}
 var _pending_chunks: Array[Vector2i] = []
 var _pending_set: Dictionary = {}
+var _pending_head := 0
 var _chunk_pool: Array[Node2D] = []
 var _last_min_chunk := Vector2i(-999, -999)
 var _last_max_chunk := Vector2i(-999, -999)
@@ -101,6 +103,7 @@ func _refresh_chunks() -> void:
 		_wanted_chunks.clear()
 		_pending_chunks.clear()
 		_pending_set.clear()
+		_pending_head = 0
 
 		var visible_queue: Array[Vector2i] = []
 		var preload_queue: Array[Vector2i] = []
@@ -186,13 +189,26 @@ func _enqueue_chunk(key: Vector2i) -> void:
 	_pending_chunks.append(key)
 
 func _process_pending_chunks() -> void:
+	var frame_start_usec := Time.get_ticks_usec()
 	var created := 0
-	while created < CHUNKS_PER_FRAME and not _pending_chunks.is_empty():
-		var key: Vector2i = _pending_chunks.pop_front()
+
+	while _pending_head < _pending_chunks.size() and created < MAX_CHUNKS_PER_FRAME:
+		# Always allow one chunk to start so a short budget cannot starve loading.
+		# After that, stop scheduling more work once this frame's time budget is used.
+		if created > 0 and Time.get_ticks_usec() - frame_start_usec >= CHUNK_BUILD_BUDGET_USEC:
+			break
+
+		var key: Vector2i = _pending_chunks[_pending_head]
+		_pending_head += 1
 		_pending_set.erase(key)
+
 		if _wanted_chunks.has(key) and not active_chunks.has(key):
 			_create_chunk(key)
 			created += 1
+
+	if _pending_head >= _pending_chunks.size():
+		_pending_chunks.clear()
+		_pending_head = 0
 
 func _create_chunk(key: Vector2i) -> void:
 	var chunk: Node2D
