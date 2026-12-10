@@ -153,3 +153,11 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Enemy taps assign an attack order to the lead selected combat unit. Multi-unit focus fire and formation spacing are deferred.
 - Existing camera pan, pinch zoom, environment-object tapping, and combat pursuit are retained.
 - Details: `docs/P2_15_RTS_UNIT_SELECTION.md`. Godot import and Android touch validation are required.
+
+## P2.16 — Group Formation Movement
+
+- Group movement now assigns deterministic, staggered tile slots around the tapped destination instead of sending every selected unit to the exact same point.
+- The lead unit receives the center slot; additional units spread to nearby slots. If a slot is outside the map or blocked by terrain, that unit falls back to the requested destination and uses the existing obstacle-adjacent pathing rules.
+- Single-unit movement and group STOP behavior are unchanged.
+- Environment-object orders continue to use the existing adjacent-tile interaction logic; formation around walls/objects is deferred.
+- Details: `docs/P2_16_GROUP_FORMATION_MOVEMENT.md`. Godot and Android runtime validation are required.
