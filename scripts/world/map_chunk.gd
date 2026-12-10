@@ -447,6 +447,8 @@ func _build_environment_prop(
 		"grass": group = "grass"
 		_: return
 	var asset_id := _pick_environment_asset(group, stable_hash % 100)
+	if asset_id == "grass_tuft":
+		return
 	var source := Rect2()
 	var sprite_size := Vector2(36, 32)
 	var vertical_offset := 0.0
