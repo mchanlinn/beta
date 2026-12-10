@@ -45,3 +45,6 @@ Fast panning exposed black gaps at viewport corners. Visibility now uses a conse
 
 ### P1.22.2 preload-ring corner coverage
 The complete wanted chunk window, including the one-chunk preload ring, is now rendered instead of hiding preload chunks until they enter the narrower viewport rectangle. This trades modest extra overdraw for safer edge coverage during fast panning. See [P1.22.2 notes](docs/P1_22_2_PRELOAD_RING_CORNER_COVERAGE.md).
+
+### P1.22.4 frame-budget tuning
+Chunk streaming's inter-build scheduling budget is raised from 7 ms to 18 ms while retaining a maximum of two chunk builds per frame and the 30 FPS cap. This allows a second chunk to be scheduled when the first takes around 11–12 ms, improving catch-up throughput during panning at the cost of potentially higher frame time. See [P1.22.4 notes](docs/P1_22_4_FRAME_BUDGET_TUNING.md). Runtime and Android profiling are still required.
