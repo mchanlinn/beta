@@ -30,3 +30,7 @@ The project defaults to a 30 FPS cap. The world test HUD displays measured FPS a
 
 ### P1.14 scenario generation optimization
 The 220 × 220 scenario map now starts as grass and paints rivers, biome ellipses and paths only inside their bounded regions. This replaces the previous full-map per-tile distance checks against every river/path segment and biome center, while preserving terrain priority (water, mountain, forest, dirt, grass). The terrain appearance and natural sprite detail system are retained. The optimization is intended to reduce synchronous map setup time; actual Android startup-time improvement still needs device testing.
+
+
+### P1.21 dynamic visible-chunk priority
+When the exact visible chunk set changes without changing the coarse wanted range, the unprocessed queue is reprioritized so newly visible chunks are built before preload-only chunks. Stale queue entries are discarded; the existing per-frame build budget and 30 FPS cap remain unchanged. See [P1.21 notes](docs/P1_21_DYNAMIC_VISIBLE_CHUNK_PRIORITY.md). Godot runtime and Android device validation are still required.
