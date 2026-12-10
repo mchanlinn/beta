@@ -34,3 +34,7 @@ The 220 × 220 scenario map now starts as grass and paints rivers, biome ellipse
 
 ### P1.21 dynamic visible-chunk priority
 When the exact visible chunk set changes without changing the coarse wanted range, the unprocessed queue is reprioritized so newly visible chunks are built before preload-only chunks. Stale queue entries are discarded; the existing per-frame build budget and 30 FPS cap remain unchanged. See [P1.21 notes](docs/P1_21_DYNAMIC_VISIBLE_CHUNK_PRIORITY.md). Godot runtime and Android device validation are still required.
+
+
+### P1.22 chunk streaming telemetry
+The world-test HUD now reports active and pending chunk counts, chunk-manager build time per frame, and the most recent chunk configure/attach duration. These measurements help diagnose loading hitches on Android; they are script-side timings and do not include deferred GPU rendering. See [P1.22 notes](docs/P1_22_CHUNK_STREAMING_TELEMETRY.md).
