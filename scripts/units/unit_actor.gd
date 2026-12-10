@@ -1,8 +1,9 @@
 extends Node2D
-## Lightweight placeholder actor for the P2 unit system.
-## Gameplay stats remain data-driven in data/units.json.
+## Reusable unit actor. Gameplay definitions and base stats are data-driven.
 
 signal selected_changed(is_selected: bool)
+signal health_changed(current_health: float, maximum_health: float)
+signal died
 
 @export var unit_id: String = "worker"
 @export var civilization_id: String = "myanmar"
@@ -10,6 +11,8 @@ signal selected_changed(is_selected: bool)
 var unit_definition: Dictionary = {}
 var is_selected := false
 var is_alive := true
+var max_health := 100.0
+var current_health := 100.0
 var _move_path: PackedVector2Array = PackedVector2Array()
 var _path_multipliers: PackedFloat32Array = PackedFloat32Array()
 var _path_index := 0
@@ -20,14 +23,18 @@ var _was_moving := false
 
 const WALK_BOB_HEIGHT := 1.8
 const WALK_BOB_SPEED := 10.0
-
 const FOOT_SHADOW_COLOR := Color(0.03, 0.04, 0.025, 0.34)
 const SELECTION_COLOR := Color("#f3d36b")
 const UNIT_BODY_COLOR := Color("#d8c49a")
 const UNIT_OUTLINE_COLOR := Color("#443827")
+const HEALTH_BACKGROUND := Color("#352b25")
+const HEALTH_GOOD := Color("#70c46b")
+const HEALTH_LOW := Color("#e0a34d")
+const HEALTH_CRITICAL := Color("#d85a4f")
 
 func _ready() -> void:
 	_load_definition()
+	_apply_definition_health()
 	set_process(true)
 	queue_redraw()
 
@@ -67,6 +74,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func set_move_path(path: PackedVector2Array, multipliers: PackedFloat32Array) -> void:
+	if not is_alive:
+		return
 	_move_path = path
 	_path_multipliers = multipliers
 	_path_index = 0
@@ -80,7 +89,7 @@ func stop_moving() -> void:
 	queue_redraw()
 
 func is_moving() -> bool:
-	return _path_index < _move_path.size()
+	return is_alive and _path_index < _move_path.size()
 
 func get_remaining_path() -> PackedVector2Array:
 	var remaining := PackedVector2Array()
@@ -94,6 +103,10 @@ func configure(new_unit_id: String, new_civilization_id: String, world_position:
 	position = world_position
 	if not _load_definition():
 		return false
+	_apply_definition_health()
+	is_alive = true
+	visible = true
+	set_process(true)
 	queue_redraw()
 	return true
 
@@ -104,6 +117,11 @@ func _load_definition() -> bool:
 		return false
 	return true
 
+func _apply_definition_health() -> void:
+	max_health = maxf(float(unit_definition.get("max_health", 100.0)), 1.0)
+	current_health = max_health
+	health_changed.emit(current_health, max_health)
+
 func set_selected(value: bool) -> void:
 	if is_selected == value:
 		return
@@ -111,10 +129,60 @@ func set_selected(value: bool) -> void:
 	selected_changed.emit(is_selected)
 	queue_redraw()
 
+## Applies positive damage. Returns the amount of health actually removed.
+func apply_damage(amount: float) -> float:
+	if not is_alive or amount <= 0.0:
+		return 0.0
+	var previous_health := current_health
+	set_health(current_health - amount)
+	return previous_health - current_health
+
+## Restores health without exceeding max_health. Returns the amount restored.
+func heal(amount: float) -> float:
+	if not is_alive or amount <= 0.0:
+		return 0.0
+	var previous_health := current_health
+	set_health(current_health + amount)
+	return current_health - previous_health
+
+func set_health(value: float) -> void:
+	if not is_alive:
+		return
+	var next_health := clampf(value, 0.0, max_health)
+	if is_equal_approx(next_health, current_health):
+		return
+	current_health = next_health
+	health_changed.emit(current_health, max_health)
+	if current_health <= 0.0:
+		is_alive = false
+		stop_moving()
+		visible = false
+		set_process(false)
+		died.emit()
+	queue_redraw()
+
+## Compatibility helper for systems that need to toggle actor life state.
 func set_alive(value: bool) -> void:
-	is_alive = value
-	visible = value
-	set_process_input(value)
+	if value:
+		if not is_alive:
+			is_alive = true
+			current_health = max_health
+			visible = true
+			set_process(true)
+			health_changed.emit(current_health, max_health)
+			queue_redraw()
+		return
+	if is_alive:
+		set_health(0.0)
+
+func get_health() -> float:
+	return current_health
+
+func get_max_health() -> float:
+	return max_health
+
+func get_health_ratio() -> float:
+	return current_health / max_health if max_health > 0.0 else 0.0
 
 func get_unit_id() -> String:
 	return unit_id
@@ -129,7 +197,6 @@ func _draw() -> void:
 	if not is_alive:
 		return
 
-	# Temporary low-cost unit marker; replace with civilization sprites in P2.2.
 	draw_colored_polygon(
 		PackedVector2Array([
 			Vector2(0, 3), Vector2(13, 9), Vector2(0, 15), Vector2(-13, 9)
@@ -144,8 +211,6 @@ func _draw() -> void:
 	if _was_moving:
 		bob = -absf(sin(_walk_time * WALK_BOB_SPEED)) * WALK_BOB_HEIGHT
 
-	# The marker points north by default; rotate it toward the current travel
-	# vector. The shadow and selection ring stay aligned with the ground.
 	var facing_angle := _facing_direction.angle() + PI * 0.5
 	draw_set_transform(Vector2(0.0, bob), facing_angle, Vector2.ONE)
 	draw_colored_polygon(
@@ -165,3 +230,22 @@ func _draw() -> void:
 		true
 	)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Keep the health bar hidden for untouched, unselected units.
+	if is_selected or current_health < max_health:
+		_draw_health_bar()
+
+func _draw_health_bar() -> void:
+	var bar_width := 30.0
+	var bar_height := 4.0
+	var bar_position := Vector2(-bar_width * 0.5, -30.0)
+	var ratio := get_health_ratio()
+	var fill_color := HEALTH_GOOD
+	if ratio <= 0.25:
+		fill_color = HEALTH_CRITICAL
+	elif ratio <= 0.5:
+		fill_color = HEALTH_LOW
+	draw_rect(Rect2(bar_position, Vector2(bar_width, bar_height)), HEALTH_BACKGROUND)
+	if ratio > 0.0:
+		draw_rect(Rect2(bar_position, Vector2(bar_width * ratio, bar_height)), fill_color)
+	draw_rect(Rect2(bar_position, Vector2(bar_width, bar_height)), UNIT_OUTLINE_COLOR, false, 1.0)
