@@ -161,3 +161,11 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - Single-unit movement and group STOP behavior are unchanged.
 - Environment-object orders continue to use the existing adjacent-tile interaction logic; formation around walls/objects is deferred.
 - Details: `docs/P2_16_GROUP_FORMATION_MOVEMENT.md`. Godot and Android runtime validation are required.
+
+## P2.17 — Collision-Aware Formation Slots
+
+- Group movement now searches outward from the requested destination for reachable, walkable, unreserved tile slots.
+- Each selected unit receives a unique destination tile; slots occupied by non-selected living units are reserved as well.
+- If the preferred nearby slot is blocked or unreachable, the search checks farther tiles within a compact radius instead of sending multiple units to the same fallback tile.
+- If no valid slot is found for a unit, that unit is not given a duplicate destination.
+- Details: `docs/P2_17_COLLISION_AWARE_FORMATION_SLOTS.md`. Godot and Android runtime validation are required.
