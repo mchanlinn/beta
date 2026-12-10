@@ -351,8 +351,7 @@ func _recycle_chunk(key: Vector2i) -> void:
 ## Active chunks are checked back-to-front; each chunk checks sprites in reverse painter order.
 func get_environment_object_at_world(world_position: Vector2) -> Dictionary:
 	var best_hit: Dictionary = {}
-	var best_depth := -1
-	var best_x := -1
+	var best_distance := INF
 	for key in active_chunks.keys():
 		var chunk: Node2D = active_chunks[key]
 		if not is_instance_valid(chunk) or not chunk.visible:
@@ -361,17 +360,15 @@ func get_environment_object_at_world(world_position: Vector2) -> Dictionary:
 		var hit: Dictionary = chunk.call("hit_test_environment_object", local_position)
 		if hit.is_empty():
 			continue
-		var tile: Vector2i = hit["tile"]
-		var depth := tile.x + tile.y
-		# Across chunk boundaries, use the same x+y painter depth as terrain props.
-		if depth > best_depth or (depth == best_depth and tile.x > best_x):
+		var distance_squared := float(hit.get("hit_distance_squared", INF))
+		# Choose the sprite whose visible center is nearest to the tap.
+		# Painter-depth selection can otherwise pick an overlapping prop
+		# from a neighboring chunk instead of the object actually tapped.
+		if distance_squared < best_distance:
 			best_hit = hit
-			best_depth = depth
-			best_x = tile.x
+			best_distance = distance_squared
 	return best_hit
 
-## Convert a world-space point to the nearest isometric tile coordinate.
-## Returns (-1, -1) when the resulting tile lies outside the map.
 func world_to_tile(world_position: Vector2) -> Vector2i:
 	var centered_x := world_position.x / tile_size.x + world_position.y / tile_size.y
 	var centered_y := world_position.y / tile_size.y - world_position.x / tile_size.x
