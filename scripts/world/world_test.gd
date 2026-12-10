@@ -405,13 +405,10 @@ func _spawn_test_combat_unit() -> void:
 	_units.append(swordsman)
 
 func _select_unit_at_screen_position(screen_position: Vector2, is_double_tap := false) -> void:
-	# InputEventScreenTouch.position is in viewport coordinates. The viewport
-	# canvas transform includes the active Camera2D, so invert it to get world
-	# coordinates reliably on both Android touch and desktop mouse input.
+	# Convert viewport touch coordinates to world coordinates.
 	var canvas_transform := get_viewport().get_canvas_transform()
 	var world_position := canvas_transform.affine_inverse() * screen_position
 	var zoom_scale := maxf(camera.zoom.x, 0.01)
-	# Keep the hit target finger-friendly regardless of the current camera zoom.
 	var hit_radius_world := UNIT_TAP_RADIUS_SCREEN / zoom_scale
 	var nearest_unit: Node2D
 	var nearest_distance := hit_radius_world
@@ -423,27 +420,26 @@ func _select_unit_at_screen_position(screen_position: Vector2, is_double_tap := 
 			nearest_distance = distance
 			nearest_unit = unit
 
-	# Check rendered environment sprites before the generous unit hit radius.
-	# Otherwise a tree/rock close to the worker is swallowed as a worker tap,
-	# making object commands appear intermittent.
-	var object_hit: Dictionary = chunk_manager.call("get_environment_object_at_world", world_position)
-	if not object_hit.is_empty():
-		var object_tile: Vector2i = object_hit["tile"]
-		if is_instance_valid(_selected_unit):
-			_issue_move_order_to_object(object_tile)
-		else:
-			_last_obstacle_target = object_tile
-			_update_obstacle_target_marker(object_tile)
-		return
-
+	# Give a directly tapped unit priority over overlapping tree/rock hit areas.
+	# The tight screen-space check prevents a large unit radius from stealing
+	# intentional taps on nearby environment objects.
+	var unit_was_tapped := false
 	if is_instance_valid(nearest_unit):
-		if is_instance_valid(_selected_unit) and nearest_unit != _selected_unit:
-			var selected_civ := str(_selected_unit.call("get_civilization_id"))
-			var target_civ := str(nearest_unit.call("get_civilization_id"))
-			if selected_civ != target_civ and bool(_selected_unit.call("can_attack")):
+		var unit_screen_position: Vector2 = canvas_transform * nearest_unit.global_position
+		unit_was_tapped = unit_screen_position.distance_to(screen_position) <= 34.0
+
+	if unit_was_tapped and is_instance_valid(nearest_unit):
+		var same_team_as_selection := (
+			is_instance_valid(_selected_unit)
+			and str(_selected_unit.call("get_civilization_id")) == str(nearest_unit.call("get_civilization_id"))
+		)
+		if is_instance_valid(_selected_unit) and nearest_unit != _selected_unit and not same_team_as_selection:
+			if bool(_selected_unit.call("can_attack")):
 				_set_combat_target(nearest_unit)
 				return
-		if is_double_tap:
+			# Non-combat units can still switch selection to the tapped team.
+			_set_selected_units([nearest_unit])
+		elif is_double_tap:
 			_select_all_matching_units(nearest_unit)
 		else:
 			_set_selected_units([nearest_unit])
@@ -451,6 +447,20 @@ func _select_unit_at_screen_position(screen_position: Vector2, is_double_tap := 
 		_combat_cooldown_timer = 0.0
 		_combat_path_target_tile = Vector2i(-1, -1)
 		_update_stop_button_visibility()
+		return
+
+	# If no unit was tapped directly, check the rendered environment sprites.
+	var object_hit: Dictionary = chunk_manager.call("get_environment_object_at_world", world_position)
+	if not object_hit.is_empty():
+		var object_tile: Vector2i = object_hit["tile"]
+		if is_instance_valid(_selected_unit):
+			if _selected_units.size() > 1:
+				_issue_group_object_order(object_tile)
+			else:
+				_issue_move_order_to_object(object_tile)
+		else:
+			_last_obstacle_target = object_tile
+			_update_obstacle_target_marker(object_tile)
 		return
 
 	if is_instance_valid(_selected_unit):
@@ -753,6 +763,19 @@ func _issue_move_order(target_world: Vector2) -> void:
 
 ## Treat a tapped tree/rock sprite as occupied even when its terrain tile
 ## (for example forest) is normally walkable. Route to a reachable neighbor.
+func _issue_group_object_order(object_tile: Vector2i) -> void:
+	var recipients: Array[Node2D] = []
+	for unit in _selected_units:
+		if is_instance_valid(unit) and bool(unit.get("is_alive")):
+			recipients.append(unit)
+	if recipients.is_empty():
+		return
+	var primary := _selected_unit
+	for unit in recipients:
+		_selected_unit = unit
+		_issue_single_unit_object_order(object_tile)
+	_selected_unit = primary
+
 func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 	# Send the same obstacle interaction order to every selected friendly unit.
 	var recipients: Array[Node2D] = []
