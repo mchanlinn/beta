@@ -38,3 +38,7 @@ When the exact visible chunk set changes without changing the coarse wanted rang
 
 ### P1.22 chunk streaming telemetry
 The world-test HUD now reports active and pending chunk counts, chunk-manager build time per frame, and the most recent chunk configure/attach duration. These measurements help diagnose loading hitches on Android; they are script-side timings and do not include deferred GPU rendering. See [P1.22 notes](docs/P1_22_CHUNK_STREAMING_TELEMETRY.md).
+
+
+### P1.22.1 isometric corner visibility hotfix
+Fast panning exposed black gaps at viewport corners. Visibility now uses a conservative inverse-projected tile/chunk rectangle rather than strict projected chunk-AABB intersection, preferring a few extra edge chunks over false-negative culling. See [P1.22.1 notes](docs/P1_22_1_ISOMETRIC_CORNER_VISIBILITY_HOTFIX.md).
