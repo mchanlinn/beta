@@ -223,8 +223,8 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_change_zoom(-ZOOM_STEP)
 	elif event is InputEventMouseMotion and _mouse_dragging:
-		var moved_enough := event.position.distance_to(_mouse_press_position) > TAP_SCREEN_THRESHOLD
-		var held_long_enough := Time.get_ticks_msec() - _mouse_press_msec >= 350
+		var moved_enough: bool = event.position.distance_to(_mouse_press_position) > TAP_SCREEN_THRESHOLD
+		var held_long_enough: bool = Time.get_ticks_msec() - _mouse_press_msec >= 350
 		if _selection_box_active or (moved_enough and held_long_enough):
 			if not _selection_box_active:
 				_begin_selection_box(_mouse_press_position)
@@ -279,8 +279,8 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 	else:
 		var start_position: Vector2 = _touch_start_positions.get(event.index, event.position)
 		var press_msec := int(_touch_press_times.get(event.index, Time.get_ticks_msec()))
-		var moved_enough := event.position.distance_to(start_position) > TAP_SCREEN_THRESHOLD
-		var held_long_enough := Time.get_ticks_msec() - press_msec >= 350
+		var moved_enough: bool = event.position.distance_to(start_position) > TAP_SCREEN_THRESHOLD
+		var held_long_enough: bool = Time.get_ticks_msec() - press_msec >= 350
 		if _selection_box_active or (moved_enough and held_long_enough):
 			if not _selection_box_active:
 				_begin_selection_box(start_position)
