@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256">
+<defs>
+ <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#86b85b"/><stop offset="1" stop-color="#285735"/></linearGradient>
+ <linearGradient id="pine" x2="0" y2="1"><stop stop-color="#5e9b58"/><stop offset="1" stop-color="#19452f"/></linearGradient>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#d0cbbb"/><stop offset="1" stop-color="#65665e"/></linearGradient>
+</defs>
+<!-- 0 broadleaf -->
+<g transform="translate(0 0)">
+ <ellipse cx="64" cy="113" rx="34" ry="9" fill="#172719" opacity=".24"/>
+ <path d="M59 112 L62 70 L70 70 L73 112Z" fill="#765033"/>
+ <path d="M65 84 L43 62 M67 83 L87 57" stroke="#765033" stroke-width="6" stroke-linecap="round"/>
+ <circle cx="42" cy="52" r="24" fill="#315f37"/><circle cx="68" cy="38" r="29" fill="url(#leaf)"/><circle cx="91" cy="57" r="23" fill="#477d42"/><circle cx="62" cy="65" r="25" fill="#3d713d"/>
+ <g fill="#b2d17a" opacity=".45"><circle cx="55" cy="28" r="7"/><circle cx="82" cy="48" r="6"/><circle cx="38" cy="48" r="5"/></g>
+</g>
+<!-- 1 conifer -->
+<g transform="translate(128 0)">
+ <ellipse cx="64" cy="114" rx="29" ry="8" fill="#172719" opacity=".24"/>
+ <path d="M60 115 L63 69 L68 69 L71 115Z" fill="#765033"/>
+ <path d="M65 13 L31 66 L48 63 L24 91 L51 84 L37 107 L92 107 L78 84 L104 91 L81 63 L98 66Z" fill="url(#pine)" stroke="#234c32" stroke-width="2"/>
+ <path d="M65 13 L65 107" stroke="#a2c477" stroke-width="3" opacity=".35"/>
+</g>
+<!-- 2 shrub -->
+<g transform="translate(256 0)">
+ <ellipse cx="64" cy="113" rx="34" ry="8" fill="#172719" opacity=".22"/>
+ <circle cx="43" cy="85" r="21" fill="#315e35"/><circle cx="65" cy="72" r="25" fill="#4d8040"/><circle cx="88" cy="87" r="20" fill="#386c39"/>
+ <g fill="#a5c66a"><circle cx="54" cy="65" r="5"/><circle cx="81" cy="78" r="5"/></g>
+</g>
+<!-- 3 rock -->
+<g transform="translate(384 0)">
+ <ellipse cx="64" cy="111" rx="35" ry="9" fill="#172719" opacity=".22"/>
+ <path d="M27 108 L31 78 L49 56 L70 43 L93 66 L105 108Z" fill="url(#rock)" stroke="#5f625c" stroke-width="3"/>
+ <path d="M31 78 L49 56 L59 91 L27 108Z" fill="#b8b5a8"/><path d="M59 91 L70 43 L93 66 L82 108Z" fill="#85867e"/><path d="M82 108 L93 66 L105 108Z" fill="#666a64"/>
+ <path d="M49 56 L70 43 L61 67Z" fill="#e0dbcb"/>
+</g>
+<!-- 4 berry bush -->
+<g transform="translate(0 128)">
+ <ellipse cx="64" cy="111" rx="34" ry="8" fill="#172719" opacity=".22"/>
+ <circle cx="43" cy="87" r="20" fill="#315e35"/><circle cx="65" cy="74" r="24" fill="#4d8040"/><circle cx="88" cy="88" r="19" fill="#386c39"/>
+ <g fill="#c94e3e" stroke="#762e29" stroke-width="2"><circle cx="48" cy="82" r="5"/><circle cx="72" cy="68" r="5"/><circle cx="87" cy="91" r="5"/><circle cx="60" cy="96" r="4"/></g>
+</g>
+<!-- 5 boulder cluster -->
+<g transform="translate(128 128)">
+ <ellipse cx="64" cy="112" rx="38" ry="8" fill="#172719" opacity=".22"/>
+ <path d="M18 108 L25 80 L47 64 L67 72 L73 108Z" fill="#898a82" stroke="#5f625c" stroke-width="2"/>
+ <path d="M58 108 L63 60 L86 48 L108 69 L111 108Z" fill="url(#rock)" stroke="#5f625c" stroke-width="2"/>
+ <path d="M25 80 L47 64 L51 91 L18 108Z" fill="#c4c0b3"/><path d="M63 60 L86 48 L78 86 L58 108Z" fill="#d7d2c3"/>
+</g>
+<!-- 6 grass tuft -->
+<g transform="translate(256 128)">
+ <ellipse cx="64" cy="111" rx="26" ry="6" fill="#172719" opacity=".2"/>
+ <path d="M63 110 Q37 69 42 52 Q59 73 64 110 Q59 58 78 39 Q78 77 64 110 Q72 67 94 61 Q88 90 64 110Z" fill="#6e9948" stroke="#365d34" stroke-width="2"/>
+ <path d="M64 110 Q52 76 56 61 M64 110 Q78 70 85 58" stroke="#b4cf6e" stroke-width="3" fill="none"/>
+</g>
+<!-- 7 tree stump -->
+<g transform="translate(384 128)">
+ <ellipse cx="64" cy="111" rx="30" ry="7" fill="#172719" opacity=".2"/>
+ <path d="M37 107 L42 67 L84 67 L91 107Z" fill="#765033" stroke="#4f3927" stroke-width="3"/>
+ <path d="M42 67 L48 54 L78 54 L84 67Z" fill="#b68a58" stroke="#60452d" stroke-width="3"/>
+ <ellipse cx="63" cy="60" rx="15" ry="6" fill="#d0a36b"/><ellipse cx="63" cy="60" rx="8" ry="3" fill="none" stroke="#8b623c" stroke-width="2"/>
+</g>
+</svg>
