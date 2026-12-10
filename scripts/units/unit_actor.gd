@@ -82,6 +82,12 @@ func stop_moving() -> void:
 func is_moving() -> bool:
 	return _path_index < _move_path.size()
 
+func get_remaining_path() -> PackedVector2Array:
+	var remaining := PackedVector2Array()
+	for index in range(_path_index, _move_path.size()):
+		remaining.append(_move_path[index])
+	return remaining
+
 func configure(new_unit_id: String, new_civilization_id: String, world_position: Vector2) -> bool:
 	unit_id = new_unit_id.strip_edges().to_lower()
 	civilization_id = new_civilization_id.strip_edges().to_lower()
