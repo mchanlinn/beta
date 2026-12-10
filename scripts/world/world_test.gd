@@ -163,7 +163,10 @@ func _input(event: InputEvent) -> void:
 	if is_instance_valid(_stop_button) and _stop_button.visible:
 		var pointer_position := Vector2.ZERO
 		var has_pointer_position := false
-		if event is InputEventMouseButton or event is InputEventScreenTouch:
+		if event is InputEventMouseButton:
+			pointer_position = event.position
+			has_pointer_position = true
+		elif event is InputEventScreenTouch:
 			pointer_position = event.position
 			has_pointer_position = true
 		if has_pointer_position and _stop_button.get_global_rect().has_point(pointer_position):
