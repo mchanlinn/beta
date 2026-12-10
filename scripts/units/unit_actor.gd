@@ -10,6 +10,10 @@ signal selected_changed(is_selected: bool)
 var unit_definition: Dictionary = {}
 var is_selected := false
 var is_alive := true
+var _move_path: PackedVector2Array = PackedVector2Array()
+var _path_multipliers: PackedFloat32Array = PackedFloat32Array()
+var _path_index := 0
+var move_speed := 105.0
 
 const FOOT_SHADOW_COLOR := Color(0.03, 0.04, 0.025, 0.34)
 const SELECTION_COLOR := Color("#f3d36b")
@@ -18,7 +22,40 @@ const UNIT_OUTLINE_COLOR := Color("#443827")
 
 func _ready() -> void:
 	_load_definition()
+	set_process(true)
 	queue_redraw()
+
+func _process(delta: float) -> void:
+	if not is_alive or _path_index >= _move_path.size():
+		return
+	var target: Vector2 = _move_path[_path_index]
+	var multiplier := 1.0
+	if _path_index < _path_multipliers.size():
+		multiplier = _path_multipliers[_path_index]
+	var step := move_speed * maxf(multiplier, 0.1) * delta
+	var distance := global_position.distance_to(target)
+	if distance <= step or distance <= 1.0:
+		global_position = target
+		_path_index += 1
+		if _path_index >= _move_path.size():
+			_move_path.clear()
+			_path_multipliers.clear()
+			_path_index = 0
+	else:
+		global_position = global_position.move_toward(target, step)
+
+func set_move_path(path: PackedVector2Array, multipliers: PackedFloat32Array) -> void:
+	_move_path = path
+	_path_multipliers = multipliers
+	_path_index = 0
+
+func stop_moving() -> void:
+	_move_path.clear()
+	_path_multipliers.clear()
+	_path_index = 0
+
+func is_moving() -> bool:
+	return _path_index < _move_path.size()
 
 func configure(new_unit_id: String, new_civilization_id: String, world_position: Vector2) -> bool:
 	unit_id = new_unit_id.strip_edges().to_lower()
