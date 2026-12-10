@@ -106,7 +106,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P2.3 • UNIT MOVEMENT & PATHFINDING\nTap unit: Select  |  Tap ground: Move"
+	info.text = "P2.5 • TERRAIN OBSTACLE PATHING\nRock/Water: Blocked  |  Hill/Forest: Passable"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
