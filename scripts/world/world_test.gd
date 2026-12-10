@@ -828,9 +828,13 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
+
+	# Selected units will leave their current tiles; only outsiders reserve cells.
 	var reserved_tiles: Array[Vector2i] = []
 	for other_unit in _units:
 		if not is_instance_valid(other_unit) or not bool(other_unit.get("is_alive")):
+			continue
+		if recipients.has(other_unit):
 			continue
 		var occupied: Vector2i = chunk_manager.call("world_to_tile", other_unit.global_position)
 		if occupied.x >= 0:
@@ -839,7 +843,7 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 	var object_was_solid := _pathfinder.is_point_solid(object_tile)
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, true)
-	
+
 	for unit in recipients:
 		var start_tile: Vector2i = chunk_manager.call("world_to_tile", unit.global_position)
 		if start_tile.x < 0:
@@ -850,7 +854,6 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 		var path: Array[Vector2i] = _get_path_allowing_blocked_start(start_tile, slot_tile)
 		if path.size() < 2:
 			continue
-			
 		var world_path := PackedVector2Array()
 		var multipliers := PackedFloat32Array()
 		for index in range(1, path.size()):
@@ -859,6 +862,7 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 			multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 		unit.call("set_move_path", world_path, multipliers)
 		reserved_tiles.append(slot_tile)
+
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, false)
 	_last_obstacle_target = object_tile
@@ -872,34 +876,27 @@ func _find_object_approach_slot(
 	object_tile: Vector2i,
 	reserved_tiles: Array[Vector2i]
 ) -> Vector2i:
-	var candidates: Array[Vector2i] = [
-		object_tile + Vector2i(-1, 0),
-		object_tile + Vector2i(1, 0),
-		object_tile + Vector2i(0, -1),
-		object_tile + Vector2i(0, 1),
-		object_tile + Vector2i(-1, -1),
-		object_tile + Vector2i(1, -1),
-		object_tile + Vector2i(-1, 1),
-		object_tile + Vector2i(1, 1)
-	]
 	var best_tile := Vector2i(-1, -1)
 	var best_score := INF
 	var object_world: Vector2 = chunk_manager.call("tile_to_world", object_tile)
-	for candidate in candidates:
-		if not chunk_manager.call("is_tile_inside_map", candidate):
-			continue
-		if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
-			continue
-		var path := _get_path_allowing_blocked_start(start_tile, candidate)
-		if path.size() < 2:
-			continue
-		var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
-		var route_cost := float(path.size() - 1) * 1000.0
-		var proximity_cost := candidate_world.distance_to(object_world)
-		var score := route_cost + proximity_cost
-		if score < best_score:
-			best_score = score
-			best_tile = candidate
+	for radius in range(1, 4):
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var candidate := object_tile + Vector2i(x, y)
+				if not chunk_manager.call("is_tile_inside_map", candidate):
+					continue
+				if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
+					continue
+				var path := _get_path_allowing_blocked_start(start_tile, candidate)
+				if path.size() < 2:
+					continue
+				var candidate_world: Vector2 = chunk_manager.call("tile_to_world", candidate)
+				var score := float(path.size() - 1) * 1000.0 + float(radius) * 100.0 + candidate_world.distance_to(object_world)
+				if score < best_score:
+					best_score = score
+					best_tile = candidate
 	return best_tile
 
 func _issue_single_unit_object_order(object_tile: Vector2i) -> void:
