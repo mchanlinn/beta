@@ -318,8 +318,11 @@ func _issue_move_order(target_world: Vector2) -> void:
 	if _pathfinder.is_point_solid(target_tile):
 		destination_tile = _find_adjacent_walkable_destination(start_tile, target_tile)
 		if destination_tile.x < 0:
-			return
-		tile_path = _get_path_allowing_blocked_start(start_tile, destination_tile)
+			# No neighbor is reachable (e.g. deep inside a rocky mountain):
+			# walk as close to the target as the pathfinder allows.
+			tile_path = _get_path_allowing_blocked_start(start_tile, target_tile, true)
+		else:
+			tile_path = _get_path_allowing_blocked_start(start_tile, destination_tile)
 		_last_obstacle_target = target_tile
 		_update_obstacle_target_marker(target_tile)
 	else:
@@ -350,18 +353,21 @@ func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 	var object_was_solid := _pathfinder.is_point_solid(object_tile)
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, true)
+	var tile_path: Array[Vector2i] = []
 	var destination := _find_adjacent_walkable_destination(start_tile, object_tile)
+	if destination.x >= 0:
+		tile_path = _get_path_allowing_blocked_start(start_tile, destination)
+	else:
+		# Rocks sit inside dense blocked mountain terrain, so every neighbor may
+		# be unreachable. Fall back to the closest reachable tile instead of
+		# silently doing nothing.
+		tile_path = _get_path_allowing_blocked_start(start_tile, object_tile, true)
+
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, false)
 
-	if destination.x < 0:
-		_last_obstacle_target = object_tile
-		_update_obstacle_target_marker(object_tile)
-		return
-
 	_last_obstacle_target = object_tile
 	_update_obstacle_target_marker(object_tile)
-	var tile_path := _get_path_allowing_blocked_start(start_tile, destination)
 	if tile_path.size() < 2:
 		return
 
@@ -407,11 +413,11 @@ func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vec
 			best_tile = candidate
 	return best_tile
 
-func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Vector2i) -> Array[Vector2i]:
+func _get_path_allowing_blocked_start(start_tile: Vector2i, destination_tile: Vector2i, allow_partial := false) -> Array[Vector2i]:
 	var start_was_solid := _pathfinder.is_point_solid(start_tile)
 	if start_was_solid:
 		_pathfinder.set_point_solid(start_tile, false)
-	var result := _pathfinder.get_id_path(start_tile, destination_tile)
+	var result := _pathfinder.get_id_path(start_tile, destination_tile, allow_partial)
 	if start_was_solid:
 		_pathfinder.set_point_solid(start_tile, true)
 	return result
