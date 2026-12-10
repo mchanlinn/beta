@@ -86,3 +86,9 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 - Runtime terrain changes update AStarGrid2D immediately. Units stop if a newly blocked tile intersects their current position or remaining route; units can still path out from a tile that became blocked beneath them.
 - Details: `docs/P2_6_DYNAMIC_TERRAIN_PATHFINDING_SYNC.md`.
+
+
+## P2.7 — Move to Adjacent Tile
+
+- Tapping a blocked terrain tile marks it as an interaction target. With a Worker selected, the pathfinder chooses the shortest reachable walkable neighboring tile and stops there instead of attempting to enter the obstacle. The same helper is intended for future walls and buildings.
+- Details: `docs/P2_7_ADJACENT_TILE_MOVEMENT.md`.
