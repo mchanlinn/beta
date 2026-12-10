@@ -6,6 +6,13 @@ signal map_initialized(map_width: int, map_height: int, map_seed: int)
 
 const OVERRIDE_FILE_PREFIX := "user://terrain_overrides_"
 
+# Compact byte codes avoid allocating tens of thousands of String-keyed Dictionary entries.
+const TERRAIN_GRASS := 0
+const TERRAIN_WATER := 1
+const TERRAIN_MOUNTAIN := 2
+const TERRAIN_FOREST := 3
+const TERRAIN_DIRT := 4
+
 var map_width: int = 0
 var map_height: int = 0
 var map_seed: int = 0
@@ -14,7 +21,7 @@ var _noise := FastNoiseLite.new()
 var _height_noise := FastNoiseLite.new()
 var _terrain_definitions: Dictionary = {}
 var _overrides: Dictionary = {}
-var _scenario_types: Dictionary = {}
+var _scenario_types := PackedByteArray()
 
 func _ready() -> void:
 	_terrain_definitions = DataRegistry.get_all("terrain")
@@ -43,17 +50,15 @@ func get_tile_type(tile_x: int, tile_y: int) -> String:
 	var key := _tile_key(tile_x, tile_y)
 	if _overrides.has(key):
 		return str(_overrides[key])
-	return str(_scenario_types.get(key, "grass"))
+	return _terrain_id(_scenario_types[_scenario_index(tile_x, tile_y)])
 
 func _build_scenario_map() -> void:
-	_scenario_types.clear()
+	# A flat byte array is substantially lighter than a Dictionary containing
+	# 48,400 coordinate Strings and terrain Strings for a 220 × 220 map.
+	_scenario_types.resize(map_width * map_height)
+	_scenario_types.fill(TERRAIN_GRASS)
 
-	# Start with grass, then paint only the bounded regions that need another
-	# terrain type. This avoids testing every river, path and biome center for
-	# every tile during the synchronous startup phase.
-	for y in range(map_height):
-		for x in range(map_width):
-			_scenario_types[_tile_key(x, y)] = "grass"
+	# Start with grass, then paint only bounded regions that need another type.
 
 	var main_river := PackedVector2Array([
 		Vector2(26, -8), Vector2(42, 28), Vector2(78, 54),
@@ -103,8 +108,7 @@ func _paint_ellipse(center_data: Vector3, terrain_id: String, skip_water: bool) 
 
 	for y in range(min_y, max_y + 1):
 		for x in range(min_x, max_x + 1):
-			var key := _tile_key(x, y)
-			var current := str(_scenario_types.get(key, "grass"))
+			var current := _get_scenario_type(x, y)
 			if skip_water and current == "water":
 				continue
 			if terrain_id == "forest" and current != "grass":
@@ -112,7 +116,7 @@ func _paint_ellipse(center_data: Vector3, terrain_id: String, skip_water: bool) 
 			var dx := (float(x) - center_data.x) / radius_x
 			var dy := (float(y) - center_data.y) / radius_y
 			if dx * dx + dy * dy < 1.0:
-				_scenario_types[key] = terrain_id
+				_set_scenario_type(x, y, terrain_id)
 
 func _paint_polyline(line: PackedVector2Array, width: float, terrain_id: String, overwrite: bool) -> void:
 	for index in range(line.size() - 1):
@@ -127,15 +131,39 @@ func _paint_polyline(line: PackedVector2Array, width: float, terrain_id: String,
 
 		for y in range(min_y, max_y + 1):
 			for x in range(min_x, max_x + 1):
-				var key := _tile_key(x, y)
-				if not overwrite and str(_scenario_types.get(key, "grass")) != "grass":
+				if not overwrite and _get_scenario_type(x, y) != "grass":
 					continue
 				var point := Vector2(float(x), float(y))
 				var factor := 0.0
 				if length_squared > 0.0:
 					factor = clampf((point - a).dot(segment) / length_squared, 0.0, 1.0)
 				if point.distance_squared_to(a + segment * factor) <= width * width:
-					_scenario_types[key] = terrain_id
+					_set_scenario_type(x, y, terrain_id)
+
+func _scenario_index(tile_x: int, tile_y: int) -> int:
+	return tile_y * map_width + tile_x
+
+func _terrain_code(terrain_id: String) -> int:
+	match terrain_id:
+		"water": return TERRAIN_WATER
+		"mountain": return TERRAIN_MOUNTAIN
+		"forest": return TERRAIN_FOREST
+		"dirt": return TERRAIN_DIRT
+		_: return TERRAIN_GRASS
+
+func _terrain_id(code: int) -> String:
+	match code:
+		TERRAIN_WATER: return "water"
+		TERRAIN_MOUNTAIN: return "mountain"
+		TERRAIN_FOREST: return "forest"
+		TERRAIN_DIRT: return "dirt"
+		_: return "grass"
+
+func _get_scenario_type(tile_x: int, tile_y: int) -> String:
+	return _terrain_id(_scenario_types[_scenario_index(tile_x, tile_y)])
+
+func _set_scenario_type(tile_x: int, tile_y: int, terrain_id: String) -> void:
+	_scenario_types[_scenario_index(tile_x, tile_y)] = _terrain_code(terrain_id)
 
 func _inside_ellipse(point: Vector2, center_data: Vector3) -> bool:
 	var dx := (point.x - center_data.x) / center_data.z
