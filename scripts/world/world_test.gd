@@ -43,6 +43,8 @@ var _stop_button: Button
 var _combat_target: Node2D
 var _combat_cooldown_timer := 0.0
 var _combat_path_target_tile := Vector2i(-1, -1)
+var _enemy_patrol_timer := 0.0
+var _enemy_patrol_index := 0
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
@@ -59,6 +61,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_process_combat(delta)
+	_process_enemy_patrol(delta)
 
 	# Keep the destination marker visible while the selected unit is travelling.
 	# Hide it as soon as the unit reaches its destination or stops.
@@ -357,6 +360,39 @@ func _spawn_test_enemy() -> void:
 	add_child(enemy)
 	_units.append(enemy)
 
+func _process_enemy_patrol(delta: float) -> void:
+	# Temporary autonomous movement for the Roman test swordsman.
+	var enemy: Node2D
+	for unit in _units:
+		if is_instance_valid(unit) and str(unit.call("get_civilization_id")) == "rome" and bool(unit.get("is_alive")):
+			enemy = unit
+			break
+	if not is_instance_valid(enemy) or bool(enemy.call("is_moving")):
+		return
+	_enemy_patrol_timer += delta
+	if _enemy_patrol_timer < 1.0:
+		return
+	_enemy_patrol_timer = 0.0
+	var patrol_tiles: Array[Vector2i] = [
+		Vector2i(MAP_WIDTH / 2 + 7, MAP_HEIGHT / 2 + 2),
+		Vector2i(MAP_WIDTH / 2 + 4, MAP_HEIGHT / 2 - 2)
+	]
+	var destination: Vector2i = patrol_tiles[_enemy_patrol_index % patrol_tiles.size()]
+	_enemy_patrol_index += 1
+	var start_tile: Vector2i = chunk_manager.call("world_to_tile", enemy.global_position)
+	if start_tile.x < 0 or not _pathfinder_ready:
+		return
+	var path: Array[Vector2i] = _get_path_allowing_blocked_start(start_tile, destination)
+	if path.size() < 2:
+		return
+	var world_path := PackedVector2Array()
+	var multipliers := PackedFloat32Array()
+	for index in range(1, path.size()):
+		var tile := path[index]
+		world_path.append(chunk_manager.call("tile_to_world", tile))
+		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
+	enemy.call("set_move_path", world_path, multipliers)
+
 func _spawn_test_combat_unit() -> void:
 	# Worker remains available for movement tests; this allied Swordsman is the combat test actor.
 	var tile := Vector2i(MAP_WIDTH / 2, MAP_HEIGHT / 2)
@@ -608,14 +644,18 @@ func _finish_selection_box(screen_position: Vector2) -> void:
 	var world_b := canvas_inverse * (screen_rect.position + screen_rect.size)
 	var world_rect := Rect2(world_a, world_b - world_a).abs()
 	var selected: Array = []
-	var reference_civ := str(_selected_unit.call("get_civilization_id")) if is_instance_valid(_selected_unit) else ""
+	var chosen_civ := ""
+	# Select the team actually enclosed by this drag. Do not inherit the
+	# previous selection's civilization, otherwise switching teams is blocked.
 	for unit in _units:
 		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
 			continue
+		if not world_rect.has_point(unit.global_position):
+			continue
 		var unit_civ := str(unit.call("get_civilization_id"))
-		if reference_civ.is_empty():
-			reference_civ = unit_civ
-		if unit_civ == reference_civ and world_rect.has_point(unit.global_position):
+		if chosen_civ.is_empty():
+			chosen_civ = unit_civ
+		if unit_civ == chosen_civ:
 			selected.append(unit)
 	if not selected.is_empty():
 		_combat_target = null
@@ -714,9 +754,26 @@ func _issue_move_order(target_world: Vector2) -> void:
 ## Treat a tapped tree/rock sprite as occupied even when its terrain tile
 ## (for example forest) is normally walkable. Route to a reachable neighbor.
 func _issue_move_order_to_object(object_tile: Vector2i) -> void:
+	# Send the same obstacle interaction order to every selected friendly unit.
+	var recipients: Array[Node2D] = []
+	for unit in _selected_units:
+		if is_instance_valid(unit) and bool(unit.get("is_alive")):
+			recipients.append(unit)
+	if recipients.is_empty() and is_instance_valid(_selected_unit):
+		recipients.append(_selected_unit)
+	if recipients.is_empty():
+		return
+
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
+	var primary := _selected_unit
+	for unit in recipients:
+		_selected_unit = unit
+		_issue_single_unit_object_order(object_tile)
+	_selected_unit = primary
+
+func _issue_single_unit_object_order(object_tile: Vector2i) -> void:
 	if not _pathfinder_ready or not is_instance_valid(_selected_unit):
 		return
 	var start_tile: Vector2i = chunk_manager.call("world_to_tile", _selected_unit.global_position)
@@ -731,16 +788,12 @@ func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 	if destination.x >= 0:
 		tile_path = _get_path_allowing_blocked_start(start_tile, destination)
 	else:
-		# Rocks sit inside dense blocked mountain terrain, so every neighbor may
-		# be unreachable. Fall back to the closest reachable tile instead of
-		# silently doing nothing.
 		tile_path = _get_path_allowing_blocked_start(start_tile, object_tile, true)
-
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, false)
 
 	_last_obstacle_target = object_tile
-	_update_obstacle_target_marker(object_tile)
+	_update_obstacle_target_marker(object_tile, true)
 	if tile_path.size() < 2:
 		return
 
@@ -751,7 +804,6 @@ func _issue_move_order_to_object(object_tile: Vector2i) -> void:
 		world_path.append(chunk_manager.call("tile_to_world", tile))
 		multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 	_selected_unit.call("set_move_path", world_path, multipliers)
-	_update_obstacle_target_marker(object_tile, true)
 
 func _find_adjacent_walkable_destination(start_tile: Vector2i, blocked_tile: Vector2i) -> Vector2i:
 	var candidates: Array[Vector2i] = [
