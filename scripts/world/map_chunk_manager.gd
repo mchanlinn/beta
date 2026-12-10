@@ -28,6 +28,10 @@ var _last_camera_position := Vector2.ZERO
 var _last_camera_zoom := Vector2.ONE
 var _last_camera_rotation := 0.0
 var _last_viewport_size := Vector2.ZERO
+var _last_chunk_build_usec := 0
+var _last_frame_build_usec := 0
+var _chunks_built_this_frame := 0
+var _total_chunks_built := 0
 
 func _ready() -> void:
 	if not TerrainData.tile_changed.is_connected(_on_terrain_tile_changed):
@@ -256,6 +260,7 @@ func _reprioritize_pending_chunks(camera_position: Vector2) -> void:
 func _process_pending_chunks() -> void:
 	var frame_start_usec := Time.get_ticks_usec()
 	var created := 0
+	_chunks_built_this_frame = 0
 
 	while _pending_head < _pending_chunks.size() and created < MAX_CHUNKS_PER_FRAME:
 		# Always allow one chunk to start so a short budget cannot starve loading.
@@ -274,8 +279,10 @@ func _process_pending_chunks() -> void:
 	if _pending_head >= _pending_chunks.size():
 		_pending_chunks.clear()
 		_pending_head = 0
+	_last_frame_build_usec = Time.get_ticks_usec() - frame_start_usec
 
 func _create_chunk(key: Vector2i) -> void:
+	var build_start_usec := Time.get_ticks_usec()
 	var chunk: Node2D
 	if not _chunk_pool.is_empty():
 		chunk = _chunk_pool.pop_back()
@@ -297,6 +304,18 @@ func _create_chunk(key: Vector2i) -> void:
 	add_child(chunk)
 	chunk.queue_redraw()
 	active_chunks[key] = chunk
+	_last_chunk_build_usec = Time.get_ticks_usec() - build_start_usec
+	_chunks_built_this_frame += 1
+	_total_chunks_built += 1
+
+func get_streaming_stats() -> Dictionary:
+	return {
+		"pending": maxi(0, _pending_chunks.size() - _pending_head),
+		"frame_build_ms": float(_last_frame_build_usec) / 1000.0,
+		"last_chunk_build_ms": float(_last_chunk_build_usec) / 1000.0,
+		"built_this_frame": _chunks_built_this_frame,
+		"total_built": _total_chunks_built
+	}
 
 func _recycle_chunk(key: Vector2i) -> void:
 	var chunk: Node2D = active_chunks[key]
