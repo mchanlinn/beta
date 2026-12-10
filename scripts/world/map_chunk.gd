@@ -11,6 +11,7 @@ extends Node2D
 const GRID_COLOR := Color(0.12, 0.18, 0.10, 0.18)
 const TREE_DENSITY_DIVISOR := 3
 const ROCK_DENSITY_DIVISOR := 4
+const NATURAL_ATLAS: Texture2D = preload("res://assets/terrain/natural_atlas.svg")
 
 var _tile_mesh: ArrayMesh
 var _cliff_mesh: ArrayMesh
@@ -19,6 +20,7 @@ var _shadow_mesh: ArrayMesh
 var _prop_mesh: ArrayMesh
 var _detail_mesh: ArrayMesh
 var _environment_assets: Dictionary = {}
+var _sprite_draws: Array[Dictionary] = []
 var _water_segments := PackedVector2Array()
 var _grid_segments := PackedVector2Array()
 
@@ -65,6 +67,7 @@ func _build_geometry() -> void:
 	var detail_colors := PackedColorArray()
 	var detail_indices := PackedInt32Array()
 	_water_segments = PackedVector2Array()
+	_sprite_draws.clear()
 	_grid_segments = PackedVector2Array()
 
 	var start_x := chunk_x * chunk_size
@@ -381,42 +384,51 @@ func _build_environment_shadow(
 	]))
 
 func _build_environment_prop(
-	tile_x: int,
-	tile_y: int,
-	center: Vector2,
-	vertices: PackedVector2Array,
-	colors: PackedColorArray,
-	indices: PackedInt32Array
+	tile_x: int, tile_y: int, center: Vector2,
+	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
 ) -> void:
 	var terrain_id := TerrainData.get_tile_type(tile_x, tile_y)
 	var stable_hash := posmod(tile_x * 17 + tile_y * 29 + tile_x * tile_y, 997)
 	var group := ""
 	match terrain_id:
-		"forest":
-			group = "forest"
-		"mountain":
-			group = "mountain"
-		"grass":
-			group = "grass"
-		_:
-			return
-
+		"forest": group = "forest"
+		"mountain": group = "mountain"
+		"grass": group = "grass"
+		_: return
 	var asset_id := _pick_environment_asset(group, stable_hash % 100)
+	var source := Rect2()
+	var sprite_size := Vector2(36, 32)
+	var vertical_offset := 0.0
 	match asset_id:
 		"broadleaf_tree":
-			_append_broadleaf_tree(center, stable_hash, vertices, colors, indices)
+			source = Rect2(0, 0, 128, 128)
+			sprite_size = Vector2(54, 58)
+			vertical_offset = 3.0
 		"conifer_tree":
-			_append_conifer_tree(center, stable_hash, vertices, colors, indices)
+			source = Rect2(128, 0, 128, 128)
+			sprite_size = Vector2(48, 58)
+			vertical_offset = 3.0
 		"shrub":
-			_append_shrub(center, stable_hash, false, vertices, colors, indices)
-		"berry_bush":
-			_append_berry_bush(center, stable_hash, vertices, colors, indices)
-		"grass_tuft":
-			_append_grass_tuft(center, stable_hash, vertices, colors, indices)
+			source = Rect2(256, 0, 128, 128)
+			sprite_size = Vector2(38, 34)
 		"rock":
-			_append_rock(center, stable_hash, vertices, colors, indices)
+			source = Rect2(384, 0, 128, 128)
+			sprite_size = Vector2(38, 34)
+		"berry_bush":
+			source = Rect2(0, 128, 128, 128)
+			sprite_size = Vector2(38, 34)
 		"boulder_cluster":
-			_append_boulder_cluster(center, stable_hash, vertices, colors, indices)
+			source = Rect2(128, 128, 128, 128)
+			sprite_size = Vector2(44, 34)
+		"grass_tuft":
+			source = Rect2(256, 128, 128, 128)
+			sprite_size = Vector2(28, 30)
+		_: return
+	_sprite_draws.append({
+		"source": source,
+		"position": center + Vector2(0, vertical_offset),
+		"size": sprite_size
+	})
 
 func _pick_environment_asset(group: String, roll: int) -> String:
 	var entries: Array = _environment_assets.get(group, [])
@@ -612,3 +624,8 @@ func _draw() -> void:
 		draw_mesh(_shadow_mesh, null, Transform2D.IDENTITY, Color.WHITE)
 	if _prop_mesh != null and _prop_mesh.get_surface_count() > 0:
 		draw_mesh(_prop_mesh, null, Transform2D.IDENTITY, Color.WHITE)
+	for sprite_data in _sprite_draws:
+		var sprite_position: Vector2 = sprite_data["position"]
+		var sprite_size: Vector2 = sprite_data["size"]
+		var destination := Rect2(sprite_position - Vector2(sprite_size.x * 0.5, sprite_size.y), sprite_size)
+		draw_texture_rect_region(NATURAL_ATLAS, destination, sprite_data["source"], Color.WHITE, false, true)
