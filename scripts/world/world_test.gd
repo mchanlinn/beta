@@ -7,6 +7,9 @@ const CHUNK_SIZE := 16
 const TILE_SIZE := Vector2(64.0, 32.0)
 const TARGET_FPS := 30
 const PERFORMANCE_REFRESH_INTERVAL := 0.5
+const UNIT_ACTOR_SCENE := preload("res://scenes/units/unit_actor.tscn")
+const UNIT_TAP_RADIUS := 26.0
+const TAP_SCREEN_THRESHOLD := 18.0
 
 const MIN_ZOOM := 0.45
 const MAX_ZOOM := 2.2
@@ -19,11 +22,16 @@ var _performance_refresh_timer := 0.0
 var _mouse_dragging := false
 var _touch_points: Dictionary = {}
 var _pinch_distance := 0.0
+var _units: Array[Node2D] = []
+var _selected_unit: Node2D
+var _mouse_press_position := Vector2.ZERO
+var _touch_start_positions: Dictionary = {}
 
 func _ready() -> void:
 	Engine.max_fps = TARGET_FPS
 	TerrainData.initialize_map(MAP_WIDTH, MAP_HEIGHT, 20261210)
 	_build_world()
+	_spawn_test_worker()
 	_build_hud()
 	_clamp_camera()
 
@@ -95,7 +103,7 @@ func _build_hud() -> void:
 	panel.add_child(content)
 
 	var info := Label.new()
-	info.text = "P1.22.3 • STARTUP VIEWPORT COVERAGE 220 × 220\nDrag: Move  |  Pinch: Zoom"
+	info.text = "P2.2 • UNIT SPAWN & TOUCH SELECTION\nDrag: Move  |  Pinch: Zoom  |  Tap unit: Select"
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
@@ -111,7 +119,13 @@ func _build_hud() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			_mouse_dragging = event.pressed
+			if event.pressed:
+				_mouse_press_position = event.position
+				_mouse_dragging = true
+			else:
+				_mouse_dragging = false
+				if event.position.distance_to(_mouse_press_position) <= TAP_SCREEN_THRESHOLD:
+					_select_unit_at_screen_position(event.position)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_change_zoom(ZOOM_STEP)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -129,10 +143,15 @@ func _input(event: InputEvent) -> void:
 func _handle_screen_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
 		_touch_points[event.index] = event.position
+		_touch_start_positions[event.index] = event.position
 		if _touch_points.size() >= 2:
 			_pinch_distance = _get_pinch_distance()
 	else:
+		var start_position: Vector2 = _touch_start_positions.get(event.index, event.position)
 		_touch_points.erase(event.index)
+		_touch_start_positions.erase(event.index)
+		if _touch_points.is_empty() and event.position.distance_to(start_position) <= TAP_SCREEN_THRESHOLD:
+			_select_unit_at_screen_position(event.position)
 		if _touch_points.size() >= 2:
 			_pinch_distance = _get_pinch_distance()
 		else:
@@ -198,3 +217,32 @@ func _clamp_camera() -> void:
 	var camera_metric := absf(camera.position.x) / half_width + absf(camera.position.y) / half_height
 	if camera_metric > allowed_radius and camera_metric > 0.0:
 		camera.position *= allowed_radius / camera_metric
+
+ 
+func _spawn_test_worker() -> void:
+	var tile := Vector2i(MAP_WIDTH / 2, MAP_HEIGHT / 2)
+	var worker: Node2D = UNIT_ACTOR_SCENE.instantiate()
+	if not worker.call("configure", "worker", "myanmar", chunk_manager.call("tile_to_world", tile)):
+		worker.queue_free()
+		return
+	worker.name = "TestWorker"
+	add_child(worker)
+	_units.append(worker)
+
+func _select_unit_at_screen_position(screen_position: Vector2) -> void:
+	var world_position := get_global_transform_with_canvas().affine_inverse() * screen_position
+	var nearest_unit: Node2D
+	var nearest_distance := UNIT_TAP_RADIUS
+	for unit in _units:
+		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
+			continue
+		var distance := unit.global_position.distance_to(world_position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			nearest_unit = unit
+
+	if is_instance_valid(_selected_unit):
+		_selected_unit.call("set_selected", false)
+	_selected_unit = nearest_unit
+	if is_instance_valid(_selected_unit):
+		_selected_unit.call("set_selected", true)
