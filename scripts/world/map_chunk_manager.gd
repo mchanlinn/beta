@@ -4,7 +4,7 @@ extends Node2D
 const CHUNK_SCRIPT := preload("res://scripts/world/map_chunk.gd")
 const MAX_CHUNKS_PER_FRAME := 2
 const CHUNK_BUILD_BUDGET_USEC := 7000
-const PRELOAD_RING := 1
+const PRELOAD_RING := 2
 const MAX_POOLED_CHUNKS := 24
 
 @export var map_width: int = 220
