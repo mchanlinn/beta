@@ -18,6 +18,7 @@ const ZOOM_STEP := 0.12
 var camera: Camera2D
 var chunk_manager: Node2D
 var _performance_label: Label
+var _selection_count_label: Label
 var _performance_refresh_timer := 0.0
 var _mouse_dragging := false
 var _touch_points: Dictionary = {}
@@ -140,6 +141,12 @@ func _build_hud() -> void:
 	info.add_theme_color_override("font_color", Color("#f3dfb5"))
 	info.add_theme_font_size_override("font_size", 13)
 	content.add_child(info)
+
+	_selection_count_label = Label.new()
+	_selection_count_label.text = "Selected: 0"
+	_selection_count_label.add_theme_color_override("font_color", Color("#8fe3a2"))
+	_selection_count_label.add_theme_font_size_override("font_size", 12)
+	content.add_child(_selection_count_label)
 
 	_performance_label = Label.new()
 	_performance_label.text = "FPS: -- / %d   •   Chunks: --" % TARGET_FPS
@@ -744,6 +751,12 @@ func _find_group_formation_slot(
 func _update_stop_button_visibility() -> void:
 	if is_instance_valid(_stop_button):
 		_stop_button.visible = is_instance_valid(_selected_unit)
+	if is_instance_valid(_selection_count_label):
+		var living_selected := 0
+		for unit in _selected_units:
+			if is_instance_valid(unit) and bool(unit.get("is_alive")):
+				living_selected += 1
+		_selection_count_label.text = "Selected: %d" % living_selected
 
 func _stop_selected_unit() -> void:
 	if not is_instance_valid(_selected_unit):
