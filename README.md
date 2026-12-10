@@ -169,3 +169,11 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 - If the preferred nearby slot is blocked or unreachable, the search checks farther tiles within a compact radius instead of sending multiple units to the same fallback tile.
 - If no valid slot is found for a unit, that unit is not given a duplicate destination.
 - Details: `docs/P2_17_COLLISION_AWARE_FORMATION_SLOTS.md`. Godot and Android runtime validation are required.
+
+## P2.18 — Reliable Group Object Commands
+
+- Group orders to tapped trees, rocks, and other environment objects now assign each living selected unit a different reachable adjacent tile instead of sending the whole group to one approach tile.
+- Current unit positions and already assigned approach tiles are reserved to reduce destination conflicts.
+- The object tile is temporarily blocked during path planning, then its original pathfinder state is restored.
+- Single-unit object orders use the same dispatch path, preserving adjacent-object movement.
+- Details: `docs/P2_18_RELIABLE_GROUP_OBJECT_COMMANDS.md`. Godot and Android runtime validation are required.
