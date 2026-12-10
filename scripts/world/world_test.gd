@@ -839,7 +839,7 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 	var object_was_solid := _pathfinder.is_point_solid(object_tile)
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, true)
-	var assigned_count := 0
+	
 	for unit in recipients:
 		var start_tile: Vector2i = chunk_manager.call("world_to_tile", unit.global_position)
 		if start_tile.x < 0:
@@ -859,7 +859,6 @@ func _issue_group_object_order(object_tile: Vector2i) -> void:
 			multipliers.append(TerrainData.get_movement_multiplier(tile.x, tile.y))
 		unit.call("set_move_path", world_path, multipliers)
 		reserved_tiles.append(slot_tile)
-		assigned_count += 1
 	if not object_was_solid:
 		_pathfinder.set_point_solid(object_tile, false)
 	_last_obstacle_target = object_tile
