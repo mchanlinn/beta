@@ -14,6 +14,12 @@ var _move_path: PackedVector2Array = PackedVector2Array()
 var _path_multipliers: PackedFloat32Array = PackedFloat32Array()
 var _path_index := 0
 var move_speed := 105.0
+var _facing_direction := Vector2.UP
+var _walk_time := 0.0
+var _was_moving := false
+
+const WALK_BOB_HEIGHT := 1.8
+const WALK_BOB_SPEED := 10.0
 
 const FOOT_SHADOW_COLOR := Color(0.03, 0.04, 0.025, 0.34)
 const SELECTION_COLOR := Color("#f3d36b")
@@ -26,9 +32,22 @@ func _ready() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	if not is_alive or _path_index >= _move_path.size():
+	if not is_alive:
 		return
+	if _path_index >= _move_path.size():
+		if _was_moving:
+			_was_moving = false
+			_walk_time = 0.0
+			queue_redraw()
+		return
+
 	var target: Vector2 = _move_path[_path_index]
+	var direction := target - global_position
+	if direction.length_squared() > 0.01:
+		_facing_direction = direction.normalized()
+		_was_moving = true
+		_walk_time += delta
+
 	var multiplier := 1.0
 	if _path_index < _path_multipliers.size():
 		multiplier = _path_multipliers[_path_index]
@@ -41,8 +60,11 @@ func _process(delta: float) -> void:
 			_move_path.clear()
 			_path_multipliers.clear()
 			_path_index = 0
+			_was_moving = false
+			_walk_time = 0.0
 	else:
 		global_position = global_position.move_toward(target, step)
+	queue_redraw()
 
 func set_move_path(path: PackedVector2Array, multipliers: PackedFloat32Array) -> void:
 	_move_path = path
@@ -53,6 +75,9 @@ func stop_moving() -> void:
 	_move_path.clear()
 	_path_multipliers.clear()
 	_path_index = 0
+	_was_moving = false
+	_walk_time = 0.0
+	queue_redraw()
 
 func is_moving() -> bool:
 	return _path_index < _move_path.size()
@@ -109,6 +134,14 @@ func _draw() -> void:
 	if is_selected:
 		draw_arc(Vector2(0, 8), 17.0, 0.0, TAU, 32, SELECTION_COLOR, 2.0, true)
 
+	var bob := 0.0
+	if _was_moving:
+		bob = -absf(sin(_walk_time * WALK_BOB_SPEED)) * WALK_BOB_HEIGHT
+
+	# The marker points north by default; rotate it toward the current travel
+	# vector. The shadow and selection ring stay aligned with the ground.
+	var facing_angle := _facing_direction.angle() + PI * 0.5
+	draw_set_transform(Vector2(0.0, bob), facing_angle, Vector2.ONE)
 	draw_colored_polygon(
 		PackedVector2Array([
 			Vector2(0, -20), Vector2(8, -7), Vector2(6, 5),
@@ -125,3 +158,4 @@ func _draw() -> void:
 		1.5,
 		true
 	)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
