@@ -80,3 +80,9 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 - Rock outcrops and boulder-cluster tiles block Worker routes; open hills and forest remain traversable, while water remains blocked. Mountain traversal uses a reduced movement speed. Obstacle placement and pathfinding share the same deterministic tile hash.
 - Details: `docs/P2_5_TERRAIN_OBSTACLE_PATHING.md`.
+
+
+## P2.6 — Dynamic Terrain & Pathfinding Sync
+
+- Runtime terrain changes update AStarGrid2D immediately. Units stop if a newly blocked tile intersects their current position or remaining route; units can still path out from a tile that became blocked beneath them.
+- Details: `docs/P2_6_DYNAMIC_TERRAIN_PATHFINDING_SYNC.md`.
