@@ -114,19 +114,16 @@ func _refresh_chunks() -> void:
 	)
 	var viewport_world_rect := Rect2(center - half_view, view_size)
 
-	# Use the inverse-projected viewport tile bounds as a conservative visible
-	# chunk rectangle. Exact world-AABB intersection can under-estimate the
-	# isometric diamond at fast camera movement and hide corner chunks.
-	# Rendering a few extra edge chunks is safer than exposing black gaps.
+	# Keep the full wanted window visible, including its one-chunk preload ring.
+	# The inverse-projected viewport bounds can still miss edge pixels when the
+	# camera moves quickly or tall atlas sprites extend beyond their source tile.
+	# Showing the already-loaded preload ring trades a small amount of overdraw
+	# for continuous coverage at all four viewport corners.
 	_visible_chunks.clear()
 	for chunk_y in range(wanted_min.y, wanted_max.y + 1):
 		for chunk_x in range(wanted_min.x, wanted_max.x + 1):
 			var key := Vector2i(chunk_x, chunk_y)
-			if (
-				chunk_x >= visible_min.x and chunk_x <= visible_max.x
-				and chunk_y >= visible_min.y and chunk_y <= visible_max.y
-			):
-				_visible_chunks[key] = true
+			_visible_chunks[key] = true
 
 	if range_changed:
 		_last_min_chunk = visible_min
