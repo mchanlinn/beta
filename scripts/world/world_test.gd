@@ -681,41 +681,65 @@ func _issue_group_move_order(target_world: Vector2) -> void:
 		return
 	var primary := _selected_unit
 	var target_tile: Vector2i = chunk_manager.call("world_to_tile", target_world)
-	if target_tile.x < 0:
+	if target_tile.x < 0 or not _pathfinder_ready:
 		return
+
 	_combat_target = null
 	_combat_cooldown_timer = 0.0
 	_combat_path_target_tile = Vector2i(-1, -1)
-	for index in range(_selected_units.size()):
-		var unit: Node2D = _selected_units[index]
+	var reserved_tiles: Array[Vector2i] = []
+	# Do not assign a destination already occupied by a unit outside this group.
+	for other_unit in _units:
+		if not is_instance_valid(other_unit) or not bool(other_unit.get("is_alive")):
+			continue
+		if _selected_units.has(other_unit):
+			continue
+		var occupied: Vector2i = chunk_manager.call("world_to_tile", other_unit.global_position)
+		if occupied.x >= 0:
+			reserved_tiles.append(occupied)
+
+	for unit in _selected_units:
 		if not is_instance_valid(unit) or not bool(unit.get("is_alive")):
 			continue
 		_selected_unit = unit
-		var slot_tile := target_tile + _get_formation_offset(index)
-		if not chunk_manager.call("is_tile_inside_map", slot_tile) or _pathfinder.is_point_solid(slot_tile):
-			slot_tile = target_tile
+		var start_tile: Vector2i = chunk_manager.call("world_to_tile", unit.global_position)
+		var slot_tile := _find_group_formation_slot(start_tile, target_tile, reserved_tiles)
+		if slot_tile.x < 0:
+			continue
+		reserved_tiles.append(slot_tile)
 		_issue_move_order(chunk_manager.call("tile_to_world", slot_tile))
 	_selected_unit = primary
 
-func _get_formation_offset(unit_index: int) -> Vector2i:
-	# Compact staggered formation: the lead unit takes the center slot.
-	# Further units spread around it instead of stacking on one destination.
-	var offsets: Array[Vector2i] = [
-		Vector2i.ZERO,
-		Vector2i(-1, 0),
-		Vector2i(1, 0),
-		Vector2i(0, -1),
-		Vector2i(0, 1),
-		Vector2i(-2, 0),
-		Vector2i(2, 0),
-		Vector2i(0, -2),
-		Vector2i(0, 2),
-		Vector2i(-1, -1),
-		Vector2i(1, -1),
-		Vector2i(-1, 1),
-		Vector2i(1, 1)
-	]
-	return offsets[unit_index % offsets.size()]
+func _find_group_formation_slot(
+	start_tile: Vector2i,
+	target_tile: Vector2i,
+	reserved_tiles: Array[Vector2i]
+) -> Vector2i:
+	var best_tile := Vector2i(-1, -1)
+	var best_score := INF
+	# Search outward in a compact square. This finds a nearby open tile even
+	# when the preferred formation slot is blocked by a rock, tree, or unit.
+	for radius in range(0, 4):
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var candidate := target_tile + Vector2i(x, y)
+				if not chunk_manager.call("is_tile_inside_map", candidate):
+					continue
+				if _pathfinder.is_point_solid(candidate) or reserved_tiles.has(candidate):
+					continue
+				var path := _get_path_allowing_blocked_start(start_tile, candidate)
+				if path.size() < 2:
+					continue
+				var route_cost := float(path.size() - 1) * 100.0
+				var formation_cost := float(maxi(absi(x), absi(y))) * 10.0
+				var center_cost := float(abs(x) + abs(y))
+				var score := route_cost + formation_cost + center_cost
+				if score < best_score:
+					best_score = score
+					best_tile = candidate
+	return best_tile
 
 func _update_stop_button_visibility() -> void:
 	if is_instance_valid(_stop_button):
