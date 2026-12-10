@@ -68,3 +68,9 @@ Added a reusable UnitActor scene/script that reads existing unit definitions fro
 
 - Selected Worker moves to a tapped walkable tile using AStarGrid2D; water and mountains block routes, and terrain movement multipliers affect speed.
 - Details: `docs/P2_3_UNIT_MOVEMENT_AND_PATHFINDING.md`.
+
+
+## P2.4 — Unit Facing & Walk Animation
+
+- The placeholder Worker turns toward its movement direction and uses a low-cost procedural walk bob. The ground shadow and selection ring remain aligned to the ground. This is a temporary animation foundation; directional sprites and full character animation are future work.
+- Details: `docs/P2_4_UNIT_FACING_AND_WALK_ANIMATION.md`.
