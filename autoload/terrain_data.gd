@@ -14,6 +14,7 @@ var _noise := FastNoiseLite.new()
 var _height_noise := FastNoiseLite.new()
 var _terrain_definitions: Dictionary = {}
 var _overrides: Dictionary = {}
+var _scenario_types: Dictionary = {}
 
 func _ready() -> void:
 	_terrain_definitions = DataRegistry.get_all("terrain")
@@ -31,6 +32,7 @@ func initialize_map(width: int, height: int, seed_value: int) -> void:
 	_height_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	_height_noise.fractal_octaves = 3
 	_overrides.clear()
+	_build_scenario_map()
 	_load_overrides()
 	map_initialized.emit(map_width, map_height, map_seed)
 
@@ -41,30 +43,91 @@ func get_tile_type(tile_x: int, tile_y: int) -> String:
 	var key := _tile_key(tile_x, tile_y)
 	if _overrides.has(key):
 		return str(_overrides[key])
+	return str(_scenario_types.get(key, "grass"))
 
-	var value := _noise.get_noise_2d(float(tile_x), float(tile_y))
-	if value < -0.34:
-		return "water"
-	if value > 0.48:
-		return "mountain"
-	if value > 0.12:
-		return "forest"
-	return "grass"
+func _build_scenario_map() -> void:
+	_scenario_types.clear()
+	var main_river := PackedVector2Array([
+		Vector2(26, -8), Vector2(42, 28), Vector2(78, 54),
+		Vector2(112, 83), Vector2(146, 112), Vector2(174, 148),
+		Vector2(192, 184), Vector2(218, 228)
+	])
+	var lower_river := PackedVector2Array([
+		Vector2(-12, 166), Vector2(24, 178), Vector2(58, 190),
+		Vector2(92, 204), Vector2(128, 218), Vector2(170, 232)
+	])
+	var paths := [
+		PackedVector2Array([Vector2(4, 118), Vector2(42, 108), Vector2(82, 112), Vector2(112, 130)]),
+		PackedVector2Array([Vector2(110, 28), Vector2(132, 48), Vector2(158, 58), Vector2(194, 52)]),
+		PackedVector2Array([Vector2(54, 218), Vector2(80, 194), Vector2(112, 180), Vector2(142, 164)])
+	]
+	var forest_centers := [
+		Vector3(18, 24, 18), Vector3(76, 20, 17), Vector3(122, 34, 15),
+		Vector3(194, 28, 18), Vector3(20, 78, 17), Vector3(82, 82, 15),
+		Vector3(166, 82, 18), Vector3(208, 112, 16), Vector3(38, 144, 18),
+		Vector3(108, 146, 15), Vector3(180, 190, 18), Vector3(18, 204, 15)
+	]
+	var mountain_centers := [
+		Vector3(62, 38, 12), Vector3(154, 24, 11), Vector3(18, 104, 10),
+		Vector3(92, 118, 13), Vector3(150, 154, 12), Vector3(204, 178, 11),
+		Vector3(64, 202, 10)
+	]
+
+	for y in range(map_height):
+		for x in range(map_width):
+			var point := Vector2(float(x), float(y))
+			var terrain := "grass"
+
+			if _distance_to_polyline(point, main_river) < 2.35 or _distance_to_polyline(point, lower_river) < 2.0:
+				terrain = "water"
+			else:
+				for center_data in mountain_centers:
+					if _inside_ellipse(point, center_data):
+						terrain = "mountain"
+						break
+
+				if terrain == "grass":
+					for center_data in forest_centers:
+						if _inside_ellipse(point, center_data):
+							terrain = "forest"
+							break
+
+				if terrain == "grass":
+					for path_line in paths:
+						if _distance_to_polyline(point, path_line) < 1.7:
+							terrain = "dirt"
+							break
+
+			_scenario_types[_tile_key(x, y)] = terrain
+
+func _inside_ellipse(point: Vector2, center_data: Vector3) -> bool:
+	var dx := (point.x - center_data.x) / center_data.z
+	var dy := (point.y - center_data.y) / (center_data.z * 0.72)
+	return dx * dx + dy * dy < 1.0
+
+func _distance_to_polyline(point: Vector2, line: PackedVector2Array) -> float:
+	var best_distance := INF
+	for index in range(line.size() - 1):
+		var a: Vector2 = line[index]
+		var b: Vector2 = line[index + 1]
+		var segment := b - a
+		var length_squared := segment.length_squared()
+		var factor := 0.0
+		if length_squared > 0.0:
+			factor = clampf((point - a).dot(segment) / length_squared, 0.0, 1.0)
+		best_distance = minf(best_distance, point.distance_to(a + segment * factor))
+	return best_distance
 
 func get_tile_elevation(tile_x: int, tile_y: int) -> int:
 	var terrain_id := get_tile_type(tile_x, tile_y)
-	if terrain_id == "water":
+	if terrain_id == "water" or terrain_id == "dirt":
 		return 0
-
-	var height_value := _height_noise.get_noise_2d(float(tile_x), float(tile_y))
-	var rolling_level := clampi(int(floor((height_value + 1.0) * 1.5)), 0, 2)
-	match terrain_id:
-		"mountain":
-			return 3 + rolling_level
-		"forest":
-			return 1 + int(height_value > 0.28)
-		_:
-			return int(height_value > 0.42)
+	if terrain_id == "mountain":
+		var ridge_noise := _height_noise.get_noise_2d(float(tile_x) * 0.8, float(tile_y) * 0.8)
+		return 2 + clampi(int(round((ridge_noise + 1.0) * 1.5)), 0, 3)
+	if terrain_id == "forest":
+		return int(_height_noise.get_noise_2d(float(tile_x), float(tile_y)) > 0.45)
+	return int(_height_noise.get_noise_2d(float(tile_x), float(tile_y)) > 0.72)
 
 func get_tile_color(tile_x: int, tile_y: int) -> Color:
 	var terrain_id := get_tile_type(tile_x, tile_y)
