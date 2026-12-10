@@ -427,6 +427,33 @@ func _append_grass_tuft(
 			[Color("#78934a"), Color("#91a957"), Color("#617d3e")][blade],
 			vertices, colors, indices)
 
+func _append_rock(
+	center: Vector2,
+	variant: int,
+	vertices: PackedVector2Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array
+) -> void:
+	var width := 5.0 + float(variant % 4)
+	var height := 8.0 + float(posmod(variant * 3, 5))
+	var base := center + Vector2(0.0, 1.0)
+	var peak := center + Vector2(float(posmod(variant, 3) - 1) * 2.0, -height)
+	var left := center + Vector2(-width, -2.0)
+	var right := center + Vector2(width, -1.0)
+	var highlight := center + Vector2(-width * 0.25, -height * 0.48)
+
+	_append_triangle(peak, left, base, Color("#aaa79a"), vertices, colors, indices)
+	_append_triangle(peak, base, right, Color("#77766e"), vertices, colors, indices)
+	_append_triangle(
+		peak,
+		highlight,
+		left + Vector2(width * 0.35, -1.0),
+		Color("#c2beb0"),
+		vertices,
+		colors,
+		indices
+	)
+
 func _append_boulder_cluster(
 	center: Vector2, variant: int,
 	vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array
